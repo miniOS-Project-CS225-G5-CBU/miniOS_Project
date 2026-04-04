@@ -1,9 +1,9 @@
 #ifndef PROCESS_H
 #define PROCESS_H
 
-#define MAX_PROCESSES 10
+#define MAX_PROCESSES 10    // Maximum number of processes in the system
 
-typedef struct
+typedef struct              // Process Control Block (PCB) structure
 {
     int pid;
     char name[30];
@@ -16,12 +16,14 @@ typedef struct
     int memory_required;
 } PCB;
 
-extern PCB process_table[MAX_PROCESSES];
-extern int process_count;
+extern PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
+extern int process_count;   // Tracks the number of processes in the system
 
 void create_process();
 void display_process_table();
 void change_state(int pid, char *new_state);
 void terminate_process(int pid);
+void suspend_process(int pid);
+void resume_process(int pid);
 
 #endif
