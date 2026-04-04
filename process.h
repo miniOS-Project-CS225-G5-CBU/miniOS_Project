@@ -1,6 +1,9 @@
 #ifndef PROCESS_H
 #define PROCESS_H
 
+#include <stdio.h>
+#include <string.h>
+
 #define MAX_PROCESSES 10    // Maximum number of processes in the system
 
 typedef struct              // Process Control Block (PCB) structure

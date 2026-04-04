@@ -1,0 +1,60 @@
+#include "process.h"
+
+// Define the global variables declared in process.h
+PCB process_table[MAX_PROCESSES];
+int process_count = 0;
+
+/*
+#include "memory.h"   // TODO
+#include "file_log.h" // TODO
+*/
+
+// Function to terminate a process
+void terminate_process(int pid) {
+    int target_index = -1;
+    int memory_to_free = 0;
+
+    // Step 1: Search the table for the process index matching the PID
+    for (int i = 0; i < process_count; i++) {
+        if (process_table[i].pid == pid) {
+            target_index = i;
+            memory_to_free = process_table[i].memory_required; // Capture memory before deletion
+            break;
+        }
+    }
+
+    if (target_index == -1) {
+        printf("Error: No process found with PID %d.\n", pid);
+        return;
+    }
+
+    // --- INTEGRATION POINT: SYSTEM RESOURCE CLEANUP ---
+    // This part ensures that memory is released back to the OS before the PCB is removed.
+    // TODO: Call free_memory_block(pid, memory_to_free) once memory.h is implemented.
+    printf("Integration: Releasing %d KB of memory from PID %d...\n", memory_to_free, pid);
+
+    // --- INTEGRATION POINT: SYSTEM LOGGING ---
+    // TODO: Call log_system_event("Process Terminated", pid) once file_log.h is implemented.
+    printf("Integration: Logging termination event for PID %d...\n", pid);
+
+    // Step 2: Remove the process by shifting subsequent entries left to fill the gap
+    for (int i = target_index; i < process_count - 1; i++) {
+        process_table[i] = process_table[i + 1]; //Work by shifting index and overriting (index 0 remians, 1 is overriten by 2 which is overriten by 3).
+    }
+
+    // Step 3: Decrement the global process counter
+    process_count--;
+    printf("Success: Process %d has been terminated.\n", pid);
+}
+
+/*CANNOT WORK WITHOUT change_state() SO DO NOT WORK ON IT
+// Suspend a process (State: Suspended)
+void suspend_process(int pid) {
+    change_state(pid, "Suspended");
+}
+
+//CANNOT WORK WITHOUT change_state() SO DO NOT WORK ON IT
+// Resume a process (State: Ready)
+void resume_process(int pid) {
+    change_state(pid, "Ready");
+}*/
