@@ -1,13 +1,35 @@
+
 #include "process.h"
-
-// Define the global variables declared in process.h
-PCB process_table[MAX_PROCESSES];
-int process_count = 0;
-
 /*
 #include "memory.h"   // TODO
 #include "file_log.h" // TODO
 */
+
+PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
+int process_count = 0; // Tracks the number of processes in the system
+
+
+void change_state(int pid, char* new_state){
+    for(int i = 0; i < process_count; i++){
+        if(process_table[i].pid == pid){
+ 
+            printf("Process %s changed: %s -> %s.", process_table[i].name, process_table[i].state, new_state);
+            
+            //TODO: Missing log_event() implementation
+
+            strcpy(process_table[i].state, new_state);
+
+            printf("Process %d change to state %s", pid, new_state);
+            return;
+        }
+    }
+
+    printf("Process with PID %d not found. \n", pid);
+}
+
+
+
+
 
 // Function to terminate a process
 void terminate_process(int pid) {
