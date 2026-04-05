@@ -69,14 +69,14 @@ void terminate_process(int pid) {
     printf("Success: Process %d has been terminated.\n", pid);
 }
 
-/*CANNOT WORK WITHOUT change_state() SO DO NOT WORK ON IT
 // Suspend a process (State: Suspended)
 void suspend_process(int pid) {
+    //TODO (Checks if state is already Suspended before changing to Suspended)
     change_state(pid, "Suspended");
 }
 
-//CANNOT WORK WITHOUT change_state() SO DO NOT WORK ON IT
 // Resume a process (State: Ready)
 void resume_process(int pid) {
+    //TODO (Checks if state is Suspended before changing to Ready)
     change_state(pid, "Ready");
-}*/
+}
