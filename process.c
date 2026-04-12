@@ -3,6 +3,7 @@
 /*
 #include "memory.h"   // TODO
 #include "file_log.h" // TODO
+#include <cstring>
 */
 
 PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
@@ -72,11 +73,19 @@ void terminate_process(int pid) {
 // Suspend a process (State: Suspended)
 void suspend_process(int pid) {
     //TODO (Checks if state is already Suspended before changing to Suspended)
+    if (strcmp(process_table[pid].state, "Suspended") == 0){
+        printf("Process %d is already suspended.\n", pid);
+        return;
+    }
     change_state(pid, "Suspended");
 }
 
 // Resume a process (State: Ready)
 void resume_process(int pid) {
     //TODO (Checks if state is Suspended before changing to Ready)
+    if (strcmp(process_table[pid].state, "Ready") == 0){ //String comparison. Equivalent to if(process_table[pid].state == "Ready").
+        printf("Process %d is already ready.\n", pid);
+        return;
+    }
     change_state(pid, "Ready");
 }
