@@ -37,6 +37,11 @@ void terminate_process(int pid) {
     int target_index = -1;
     int memory_to_free = 0;
 
+    if(strcmp(process_table[pid].state, "Terminated") == 0){
+        printf("Process %d is already terminated.\n", pid);
+        return;
+    }
+
     // Step 1: Search the table for the process index matching the PID
     for (int i = 0; i < process_count; i++) {
         if (process_table[i].pid == pid) {
