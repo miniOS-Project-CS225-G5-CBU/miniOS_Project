@@ -9,6 +9,9 @@
 PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
 int process_count = 0; // Tracks the number of processes in the system
 
+void create_process(){
+   //TODO
+}
 
 void change_state(int pid, char* new_state){
     for(int i = 0; i < process_count; i++){
