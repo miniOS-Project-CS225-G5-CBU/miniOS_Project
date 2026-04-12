@@ -37,8 +37,16 @@ void terminate_process(int pid) {
     int target_index = -1;
     int memory_to_free = 0;
 
+    //Check if the PID is within the valid range (101-109)
+    if (pid < 101 || pid >= 110) { 
+        printf("Error: PID %d is out of bounds.\n", pid);
+        //TODO: Missing log_event() implementation
+        return;
+    }
+
     if(strcmp(process_table[pid].state, "Terminated") == 0){
         printf("Process %d is already terminated.\n", pid);
+        //TODO: Missing log_event() implementation
         return;
     }
 
@@ -47,12 +55,14 @@ void terminate_process(int pid) {
         if (process_table[i].pid == pid) {
             target_index = i;
             memory_to_free = process_table[i].memory_required; // Capture memory before deletion
+            //TODO: Missing log_event() implementation
             break;
         }
     }
 
     if (target_index == -1) {
         printf("Error: No process found with PID %d.\n", pid);
+        //TODO: Missing log_event() implementation
         return;
     }
 
@@ -73,24 +83,58 @@ void terminate_process(int pid) {
     // Step 3: Decrement the global process counter
     process_count--;
     printf("Success: Process %d has been terminated.\n", pid);
+    //TODO: Missing log_event() implementation
+
+    process_table[process_count].pid = -1; //explicitly clear the slot to prevent memory leaks
+    strcpy(process_table[process_count].state, "");
 }
 
 // Suspend a process (State: Suspended)
 void suspend_process(int pid) {
-    //TODO (Checks if state is already Suspended before changing to Suspended)
-    if (strcmp(process_table[pid].state, "Suspended") == 0){
-        printf("Process %d is already suspended.\n", pid);
-        return;
+    // Search for the process to check its current state
+    for (int i = 0; i < process_count; i++) {
+        if (process_table[i].pid == pid) {
+            // Can't suspend if already suspended
+            if (strcmp(process_table[i].state, "Suspended") == 0) {
+                printf("Process %d is already suspended.\n", pid);
+                //TODO: Missing log_event() implementation
+                return;
+            }
+            
+            // Only allow suspension from "Ready"
+            if (strcmp(process_table[i].state, "Ready") != 0) {
+                printf("Error: Process %d is in state '%s' and cannot be suspended.\n", pid, process_table[i].state);
+                //TODO: Missing log_event() implementation
+                return;
+            }
+
+            // If valid, delegate the update to change_state
+            change_state(pid, "Suspended");
+            //TODO: Missing log_event() implementation
+            return;
+        }
     }
-    change_state(pid, "Suspended");
+    printf("Error: Cannot suspend. Process %d not found.\n", pid);
+    //TODO: Missing log_event() implementation
 }
 
 // Resume a process (State: Ready)
 void resume_process(int pid) {
-    //TODO (Checks if state is Suspended before changing to Ready)
-    if (strcmp(process_table[pid].state, "Ready") == 0){ //String comparison. Equivalent to if(process_table[pid].state == "Ready").
-        printf("Process %d is already ready.\n", pid);
-        return;
+    for (int i = 0; i < process_count; i++) {
+        if (process_table[i].pid == pid) {
+            // Logic Check: Must be suspended to be resumed
+            if (strcmp(process_table[i].state, "Suspended") != 0) {
+                printf("Error: Process %d is in state '%s' and cannot be resumed.\n", pid, process_table[i].state);
+                //TODO: Missing log_event() implementation
+                return;
+            }
+
+            // Delegate update
+            change_state(pid, "Ready");
+            //TODO: Missing log_event() implementation
+            return;
+        }
     }
-    change_state(pid, "Ready");
+    printf("Error: Cannot resume. Process %d not found.\n", pid);
+    //TODO: Missing log_event() implementation
 }
