@@ -1,10 +1,7 @@
 
 #include "process.h"
-/*
-#include "memory.h"   // TODO
-#include "file_log.h" // TODO
-#include <cstring>
-*/
+#include <time.h>
+
 
 PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
 int process_count = 0; // Tracks the number of processes in the system
@@ -12,69 +9,82 @@ int process_count = 0; // Tracks the number of processes in the system
 void create_process(){
     PCB new_process;
     int choice;
+    system("cls");
     printf("Emergency Dispatch OS\n");
+    printf("1. Add Emergency Task\n");
+    printf("2. View Process Table\n");
+    printf("3. Exit\n");
+    printf("Choice: ");
+    scanf("%d", &choice);
 
- while (1) {
-        printf("\n1. Add Emergency\n");
-        printf("2. Exit\n");
-        printf("Choice: ");
-        scanf("%d", &choice);
+    if (choice == 2) {
+        system("cls");
+        display_process_table();
+    }else if(choice == 3) {
+        return;
+    }else if (choice == 1) {
 
-        if (choice == 2) {
-            break;
+        if (process_count >= MAX_PROCESSES) {
+            printf("Emergency table full. Cannot add more.\n");
+            return;
         }
 
-        if (choice == 1) {
-            if (process_count >= MAX_PROCESSES) {
-                printf("Emergency table full. Cannot add more.\n");
-                return;
-            }
+        char desc[40];
+        
+        system("cls");
+        printf("--- Create Emergency Task --- \n");
+        printf("Enter Emergency description: ");
+        scanf(" %39[^\n]", desc); // reads string with spaces
 
-            char desc[40];
-          
+        int name_choice;
+        new_process.pid = process_count + 1;
+        
+        printf("Choose an Emergency task:\n");
+        printf("1. AMBULANCE \n2. POLICE UNIT \n3. FIRE BRIGED \nEnter Option: ");
+        scanf("%d", &name_choice);
+        while(name_choice > 3 || name_choice < 1){
+            printf("Invalid Option \n");
+            printf("Enter task: ");
+            scanf("%d", &name_choice);
+        } 
+        if(name_choice == 1) strcpy(new_process.name, "AMBULANCE");
+        else if(name_choice == 2) strcpy(new_process.name, "POLICE UNIT");
+        else strcpy(new_process.name, "FIRE BRIGED");
+        
+        printf("\nEnter Priority level [1 = Highest, 3 = Lowest]: ");
+        scanf("%d", &new_process.priority);
 
-            printf("Enter emergency description: ");
-            scanf(" %39[^\n]", desc); // reads string with spaces
-
-            printf("Enter emergency type [0=AMBULANCE, 1=FIRE, 2=POLICE]: ");
-            scanf("%d", &new_process.name);
-
-    
-            printf("Enter Priority level [1=Highest, 3=Lowest]: ");
+        while(new_process.priority < 1 || new_process.priority > 3){
+            printf("Invalid! Enter priority (1 or 2 or 3):");
             scanf("%d", &new_process.priority);
-
-            while(new_process.priority < 1 || new_process.priority > 3){
-                printf("invalid! Enter priority (1 or 2 or 3):");
-                scanf("%d", &new_process.priority);
-            }
-            printf("Enter required burst time: ");
-            scanf("%d", &new_process.burst_time);
-
-            while(new_process.burst_time <= 0){
-                printf("invalid! Enter valid burst time: ");
-                scanf("%d", &new_process.priority);
-            }
-            printf("Enter required memory(KB): ");
-            scanf("%d", &new_process.memory_required);
-            
-            while(new_process.memory_required <= 0){
-                printf("invalid! Memory must be greater than 0: ");
-                scanf("%d", &new_process.priority);
-            }
-
-            new_process.arrival_time = (int)time(NULL);
-            new_process.waiting_time = 0;
-            new_process.turnaround_time = 0;
-
-            strcpy(new_process.state, "New");
-            process_table[process_count] = new_process;           
-            process_count++;
-            // TODO allocate first fit best fit
-
-            printf("Task '%s' created successfully with PID '%d'. \n");
-        } else {
-            printf("Invalid choice.\n");
         }
+        printf("Enter burst time (ms): ");
+        scanf("%d", &new_process.burst_time);
+
+        while(new_process.burst_time <= 0){
+            printf("Invalid! Enter valid burst time(ms): ");
+            scanf("%d", &new_process.burst_time);
+        }
+        printf("Enter required memory(KB): ");
+        scanf("%d", &new_process.memory_required);
+        
+        while(new_process.memory_required <= 0){
+            printf("Invalid! Memory must be greater than 0: ");
+            scanf("%d", &new_process.memory_required);
+        }
+
+        new_process.arrival_time = (int)time(NULL);
+        new_process.waiting_time = 0;
+        new_process.turnaround_time = 0;
+
+        strcpy(new_process.state, "New");
+        process_table[process_count] = new_process;           
+        process_count++;
+
+        // TODO allocate first fit best fit
+
+        printf("\nTask %s created successfully with PID %d. \n", new_process.name, new_process.pid);
+        
     }
 
     printf("\nTotal emergencies created: %d\n", process_count);
@@ -82,7 +92,44 @@ void create_process(){
 }
 
    
+void display_process_table(){
 
+    if (process_count == 0){
+        printf("\nNo processes in the system.\n");
+        return;
+    }
+
+    printf("\n====================== PROCESS TABLE ======================\n");
+    printf("%-5s %-15s %-10s %-8s %-12s %-10s\n",
+           "PID",
+           "Name",
+           "Priority",
+           "Burst",
+           "Memory(KB)",
+           "State");
+    printf("-----------------------------------------------------------\n");
+
+    for (int i = 0; i < process_count; i++){
+        //Print Priority as a label instead of a number
+        char priority_label[15];
+        if (process_table[i]. priority == 1) strcpy(priority_label, "Ambulance");
+        else if(process_table[i]. priority == 2) strcpy(priority_label, "Fire");
+        else strcpy(priority_label, "Police");
+
+        printf("%-5d %-15s %-10s %-8d %-12d %-10s\n",
+            process_table[i].pid,
+            process_table[i].name,
+            priority_label,
+            process_table[i].burst_time,
+            process_table[i].memory_required,
+            process_table[i].state);
+
+        // printf("-----------------------------------------------------------\n");
+        printf("===========================================================\n");
+    }
+    printf("Total processes: %d / %d\n", process_count, MAX_PROCESSES);
+
+}
 
 
 void change_state(int pid, char* new_state){
@@ -104,25 +151,29 @@ void change_state(int pid, char* new_state){
 }
 
 
-
-
-
 // Function to terminate a process
 void terminate_process(int pid) {
     int target_index = -1;
     int memory_to_free = 0;
 
     //Check if the PID is within the valid range (101-109)
-    if (pid < 101 || pid >= 110) { 
+    if (pid < 1 || pid >= MAX_PROCESSES) { 
         printf("Error: PID %d is out of bounds.\n", pid);
         //TODO: Missing log_event() implementation
         return;
     }
 
-    if(strcmp(process_table[pid].state, "Terminated") == 0){
-        printf("Process %d is already terminated.\n", pid);
+    
+    for(int i = 0; i < process_count; i++){
+        
+        if(process_table[i].pid == pid){
+            if(strcmp(process_table[pid].state, "Terminated") == 0){
+                printf("Process %d is already terminated.\n", pid);
+                printf("Process %d is already terminated.\n", pid);
         //TODO: Missing log_event() implementation
-        return;
+                return;
+            }
+        }
     }
 
     // Step 1: Search the table for the process index matching the PID
@@ -177,7 +228,7 @@ void suspend_process(int pid) {
             }
             
             // Only allow suspension from "Ready"
-            if (strcmp(process_table[i].state, "Ready") != 0) {
+            if (strcmp(process_table[i].state, "Ready") != 0 && strcmp(process_table[i].state, "Running") != 0) {
                 printf("Error: Process %d is in state '%s' and cannot be suspended.\n", pid, process_table[i].state);
                 //TODO: Missing log_event() implementation
                 return;
@@ -212,10 +263,4 @@ void resume_process(int pid) {
     }
     printf("Error: Cannot resume. Process %d not found.\n", pid);
     //TODO: Missing log_event() implementation
-}
-
-int main(){
-    create_process();
-
-    return 0;
 }

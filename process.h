@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h> // For system clear function
 
 #define MAX_PROCESSES 10    // Maximum number of processes in the system
 
