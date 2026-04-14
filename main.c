@@ -7,13 +7,11 @@
 int main(){
     int choice;
     printf("======== Mini OS ERC======== \n");
-    printf("1. Create Emergency Task \n");
-    printf("2. View Process Table \n");
-    printf("3. Run CPU Scheduler \n");
-    printf("4. View Memory Map \n");
-    printf("5. Terminate Process \n");
-    printf("6. View System logs \n");
-    printf("7. Clear System Logs \n");
+    printf("1. Process Management \n");
+    printf("2. CPU Scheduler \n");
+    printf("3. Memory Management \n");
+    printf("4. Deadlock Handling \n");
+    printf("5. File Management \n");
     printf("0. Exit \n");
     printf("Enter Choice: ");
     scanf("%d", &choice);
@@ -59,7 +57,32 @@ int main(){
 
             //TODO
         }else if(choice == 3){
-            
+            int memoryOption;
+            printf("---Memory Management---\n1. View Memory Map. \nEnter option: ");
+            scanf("%d", &memoryOption);
+            if(memoryOption == 1) {}; //view_memory_map(); TODO
+        }else if(choice == 4){
+            int resource_choice;
+            printf("---Deadlock Handling---\n1. Request Resource. \n2. View Resource Allocation Table. \n3. Return");
+            scanf("%d", &resource_choice);
+            if(resource_choice == 1){} //request_resource(); TODO
+        }else if(choice == 5){
+            int fm_choice;
+            printf("---File Management---\n1. Create File. \n2. View Files. \n3. Delete File. \n4. Return. \nEnter choice: ");
+            scanf("%d", &fm_choice);
+
+            switch(fm_choice){
+                case 1: //create_file(); TODO
+                    break;
+                case 2: //view_files(); TODO
+                    break;
+                case 3: //delete_file(); TODO
+                    break;
+                default: perror("Invalid option\n");
+                    break;
+            }
+        }else{
+            perror("Invalid option\n");
         }
     }
     
