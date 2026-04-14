@@ -169,7 +169,6 @@ void terminate_process(int pid) {
         if(process_table[i].pid == pid){
             if(strcmp(process_table[pid].state, "Terminated") == 0){
                 printf("Process %d is already terminated.\n", pid);
-                printf("Process %d is already terminated.\n", pid);
         //TODO: Missing log_event() implementation
                 return;
             }
