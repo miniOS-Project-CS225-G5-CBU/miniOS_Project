@@ -1,6 +1,5 @@
 
 #include "process.h"
-#include <time.h>
 
 
 PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
@@ -53,6 +52,11 @@ void create_process(){
         
         printf("\nEnter Priority level [1 = Highest, 3 = Lowest]: ");
         scanf("%d", &new_process.priority);
+
+        while(new_process.priority > 3 || new_process.priority < 1){
+            printf("Invalid! Priority must be 1, 2 0r 3. \nEnter priority: ");
+            scanf("%d", &new_process.priority);
+        }
 
         while(new_process.priority < 1 || new_process.priority > 3){
             printf("Invalid! Enter priority (1 or 2 or 3):");

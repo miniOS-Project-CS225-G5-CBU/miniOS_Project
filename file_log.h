@@ -1,0 +1,5 @@
+#define RED "\x1b[31m"
+#define RST "\x1b[0m"
+#define GRN "\x1b[32m"
+#define C "\033[1;36m"
+#define Y "\033[1;33m"
