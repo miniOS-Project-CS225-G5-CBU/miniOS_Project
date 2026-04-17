@@ -48,7 +48,8 @@ void create_process(){
         } 
         if(name_choice == 1) strcpy(new_process.name, "AMBULANCE");
         else if(name_choice == 2) strcpy(new_process.name, "POLICE UNIT");
-        else strcpy(new_process.name, "FIRE BRIGED");
+        else if(name_choice == 3) strcpy (new_process.name, "FIRE BRIGED");
+        else printf("Invalid Option. \n");
         
         printf("\nEnter Priority level [1 = Highest, 3 = Lowest]: ");
         scanf("%d", &new_process.priority);
@@ -120,10 +121,10 @@ void display_process_table(){
         else if(process_table[i]. priority == 2) strcpy(priority_label, "Fire");
         else strcpy(priority_label, "Police");
 
-        printf("%-5d %-15s %-10s %-8d %-12d %-10s\n",
+        printf("%-5d %-15s %-10d %-8d %-12d %-10s\n",
             process_table[i].pid,
             process_table[i].name,
-            priority_label,
+            process_table[i].priority,
             process_table[i].burst_time,
             process_table[i].memory_required,
             process_table[i].state);

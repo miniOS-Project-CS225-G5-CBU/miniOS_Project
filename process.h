@@ -5,7 +5,7 @@
 #include <string.h>
 #include <stdlib.h> // For system clear function
 #include <time.h>
-#include <sys/_types/_pid_t.h>
+// #include <sys/_types/_pid_t.h>
 
 #define MAX_PROCESSES 10    // Maximum number of processes in the system
 
