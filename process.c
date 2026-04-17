@@ -1,6 +1,6 @@
 
 #include "process.h"
-
+#include "menus.h"
 
 PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
 int process_count = 0; // Tracks the number of processes in the system
@@ -13,8 +13,7 @@ void create_process(){
     printf("1. Add Emergency Task\n");
     printf("2. View Process Table\n");
     printf("3. Exit\n");
-    printf("Choice: ");
-    scanf("%d", &choice);
+    choice = validateInput(1, 3); //Validate Function
 
     if (choice == 2) {
         system("cls");
@@ -92,7 +91,7 @@ void create_process(){
         
     }
 
-    printf("\nTotal emergencies created: %d\n", process_count);
+    printf("\nTotal emergencies created: %d\n\n", process_count);
     return;
 }
 
@@ -116,10 +115,10 @@ void display_process_table(){
 
     for (int i = 0; i < process_count; i++){
         //Print Priority as a label instead of a number
-        char priority_label[15];
-        if (process_table[i]. priority == 1) strcpy(priority_label, "Ambulance");
-        else if(process_table[i]. priority == 2) strcpy(priority_label, "Fire");
-        else strcpy(priority_label, "Police");
+        // char priority_label[15];
+        // if (process_table[i].priority == 1) strcpy(priority_label, "Ambulance");
+        // else if(process_table[i].priority == 2) strcpy(priority_label, "Fire");
+        // else strcpy(priority_label, "Police");
 
         printf("%-5d %-15s %-10d %-8d %-12d %-10s\n",
             process_table[i].pid,
