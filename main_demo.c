@@ -2,7 +2,6 @@
 #include "file_log.h"
 #include "menus.h"
 #include <stdio.h>
-#include "process.c"
 
 int main(){
     int pid;
@@ -10,10 +9,9 @@ int main(){
 
     while(1){
         choice = main_menu();
-
+        int process_menu_choice = process_management();
         switch(choice){
             case 1: 
-                int process_menu_choice = process_management();
                 if(process_menu_choice == 1){
                     create_process();
                     break;

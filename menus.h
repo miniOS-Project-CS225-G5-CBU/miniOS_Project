@@ -5,13 +5,13 @@
 #include "file_log.h"
 #include <stdlib.h>
 
-void clear_input_buffer() {
+static inline void clear_input_buffer() {
   int c;
   while ((c = getchar()) != '\n' && c != EOF) {
   }
 }
 //Validate input function
-int validateInput(int min, int max){
+static inline int validateInput(int min, int max){
     int choice;
     char buffer[100];
     while(1){
@@ -27,7 +27,7 @@ int validateInput(int min, int max){
     }
 }
 
-int main_menu(){
+static inline int main_menu(){
     int choice;
     system("pause");
     system("cls");
@@ -46,7 +46,7 @@ int main_menu(){
     return choice;
 }
 
-int process_management(){
+static inline int process_management(){
     int mp_choice;
     system("cls"); 
     printf("--- Manage Processes ---\n");
