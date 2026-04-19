@@ -24,6 +24,7 @@ typedef struct              // Process Control Block (PCB) structure
 
 extern PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
 extern int process_count;   // Tracks the number of processes in the system
+extern int total_created_processes; // Tracks total processes created for unique PID assignment 
 
 void create_process();
 void display_process_table();

@@ -5,17 +5,17 @@
 #include "file_log.h"
 #include <stdlib.h>
 
-void clear_input_buffer() {
+static inline void clear_input_buffer() {
   int c;
   while ((c = getchar()) != '\n' && c != EOF) {
   }
 }
-//Validate input function
-int validateInput(int min, int max){
+
+static inline int validateInput(int min, int max){
     int choice;
     char buffer[100];
     while(1){
-        printf("Enter choice: ");
+        printf("\nEnter choice: ");
         if(fgets(buffer, sizeof(buffer), stdin) != NULL){
             if(sscanf(buffer, "%d", &choice) == 1){
                 if(choice >= min && choice <= max){
@@ -27,9 +27,25 @@ int validateInput(int min, int max){
     }
 }
 
-int main_menu(){
+static inline int getPositiveInt(int min, int max, const char* prompt) {
+    int value;
+    char buffer[100];
+    
+    while(1) {
+        printf("%s", prompt);
+        if(fgets(buffer, sizeof(buffer), stdin) != NULL) {
+            if(sscanf(buffer, "%d", &value) == 1) {
+                if(value >= min && value <= max) {
+                    return value;
+                }
+            }
+        }
+        printf("Invalid input. Please enter a number between %d and %d.\n", min, max);
+    }
+}
+
+static inline int main_menu(){
     int choice;
-    system("pause");
     system("cls");
   
     printf("--- Emergency Response Centre Main Menu ---\n");
@@ -38,7 +54,7 @@ int main_menu(){
     printf("3. Memory Management \n");
     printf("4. Deadlock Handling \n");
     printf("5. File Management \n");
-    printf("6. Exit \n");
+    printf("6. Exit ");
     
     choice = validateInput(1, 6); //Validate Function
     
@@ -46,7 +62,7 @@ int main_menu(){
     return choice;
 }
 
-int process_management(){
+static inline int process_management(){
     int mp_choice;
     system("cls"); 
     printf("--- Manage Processes ---\n");
@@ -55,7 +71,7 @@ int process_management(){
     printf("3. Resume Process\n");
     printf("4. Terminate Process\n");
     printf("5. View Process Table\n");
-    printf("6. Back to Main Menu\n");
+    printf("6. Back to Main Menu");
     // printf("Enter choice: ");
     // if (scanf("%d", &mp_choice) != 1) {
     //     clear_input_buffer();
@@ -64,6 +80,15 @@ int process_management(){
     mp_choice = validateInput(1, 6); //Validate Function
 
     return mp_choice;
+}
+
+static inline int go_back_menu(){
+    int go_back_choice;
+    printf("\nPress 1 to go to previous menu, 0 to go to Main Menu ");
+    go_back_choice = validateInput(0,1);
+
+    return go_back_choice;
+
 }
 
 
