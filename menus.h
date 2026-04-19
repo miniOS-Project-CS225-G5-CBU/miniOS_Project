@@ -85,7 +85,7 @@ static inline int process_management(){
 static inline int go_back_menu(){
     int go_back_choice;
     printf("\nPress 1 to go to previous menu, 0 to go to Main Menu ");
-    go_back_choice = validateInput(0,1);
+    go_back_choice = validateInput(0, 1);
 
     return go_back_choice;
 

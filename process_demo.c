@@ -65,7 +65,8 @@ void create_process(){
     go_back_choice = go_back_menu();
     if(go_back_choice == 1){
         system("cls");
-        create_process();
+        // create_proces(); // STILL NEEDS WORK
+        process_management();
     }
 }
 
@@ -217,7 +218,7 @@ void suspend_process(int pid) {
                 return;
             }
             // If valid, delegate the update to change_state
-            change_state(pid, "Suspended");
+            change_state(pid, "Waiting");
             //TODO: Missing log_event() implementation
             go_back_choice = go_back_menu();
             if(go_back_choice == 1){
