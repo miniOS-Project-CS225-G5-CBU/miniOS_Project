@@ -1,6 +1,7 @@
 // #include "process.h"
 #include "file_log.h"
 #include "menus.h"
+#include "scheduler.h"
 #include <stdio.h>
 #include "process_demo.c" // Include the implementation file to access its functions directly
                     // (Temporary for demonstration purposes)
@@ -9,6 +10,7 @@ int main(){
     int choice;
     while(1){
         choice = main_menu();
+
         switch(choice){
             case 1: {
                 int process_menu_choice = process_management();
@@ -48,10 +50,11 @@ int main(){
                 }
                 break;
             }
+            
             case 2:
-                //display_process_table(); TODO
-                //display_memory_status(); TODO
-                //display_resources(); TODO
+                // Test the CPU Scheduler (Priority)
+                run_priority();
+                system("pause"); // Pause so you can see the Gantt chart before menu clears screen
                 break;
             case 3:
                 //display_logs(); TODO
