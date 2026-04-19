@@ -2,6 +2,7 @@
 #include "process.h"
 #include "menus.h"
 
+
 PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
 int process_count = 0; // Tracks the number of processes in the system
 
@@ -99,7 +100,7 @@ void create_process(){
 void display_process_table(){
 
     if (process_count == 0){
-        printf("\nNo processes in the system.\n");
+        printf(RED"\nNo processes in the system.\n"RST);
         return;
     }
 
@@ -129,9 +130,9 @@ void display_process_table(){
             process_table[i].state);
 
         // printf("-----------------------------------------------------------\n");
-        printf("===========================================================\n");
+        printf(GRN"===========================================================\n"RST);
     }
-    printf("Total processes: %d / %d\n", process_count, MAX_PROCESSES);
+    printf(GRN"Total processes: %d / %d\n"RST, process_count, MAX_PROCESSES);
 
 }
 
@@ -140,18 +141,18 @@ void change_state(int pid, char* new_state){
     for(int i = 0; i < process_count; i++){
         if(process_table[i].pid == pid){
  
-            printf("Process %s changed: %s -> %s.", process_table[i].name, process_table[i].state, new_state);
+            printf(GRN"Process %s changed: %s -> %s."RST, process_table[i].name, process_table[i].state, new_state);
             
             //TODO: Missing log_event() implementation
 
             strcpy(process_table[i].state, new_state);
 
-            printf("Process %d change to state %s", pid, new_state);
+            printf(GRN"Process %d changed to state %s"RST, pid, new_state);
             return;
         }
     }
 
-    printf("Process with PID %d not found. \n", pid);
+    printf(RED"Process with PID %d not found. \n"RST, pid);
 }
 
 
@@ -161,8 +162,8 @@ void terminate_process(int pid) {
     int memory_to_free = 0;
 
     //Check if the PID is within the valid range (101-109)
-    if (pid < 1 || pid >= MAX_PROCESSES) { 
-        printf("Error: PID %d is out of bounds.\n", pid);
+    if (pid < 101 || pid > 110) { 
+        printf(RED"Error: PID %d is out of bounds.\n"RST, pid);
         //TODO: Missing log_event() implementation
         return;
     }
@@ -172,7 +173,7 @@ void terminate_process(int pid) {
         
         if(process_table[i].pid == pid){
             if(strcmp(process_table[pid].state, "Terminated") == 0){
-                printf("Process %d is already terminated.\n", pid);
+                printf(RED"Process %d is already terminated.\n"RST, pid);
         //TODO: Missing log_event() implementation
                 return;
             }
@@ -190,7 +191,7 @@ void terminate_process(int pid) {
     }
 
     if (target_index == -1) {
-        printf("Error: No process found with PID %d.\n", pid);
+        printf(RED"Error: No process found with PID %d.\n"RST, pid);
         //TODO: Missing log_event() implementation
         return;
     }
@@ -198,7 +199,7 @@ void terminate_process(int pid) {
     // --- INTEGRATION POINT: SYSTEM RESOURCE CLEANUP ---
     // This part ensures that memory is released back to the OS before the PCB is removed.
     // TODO: Call free_memory_block(pid, memory_to_free) once memory.h is implemented.
-    printf("Integration: Releasing %d KB of memory from PID %d...\n", memory_to_free, pid);
+    printf(GRN"Integration: Releasing %d KB of memory from PID %d...\n"RST, memory_to_free, pid);
 
     // --- INTEGRATION POINT: SYSTEM LOGGING ---
     // TODO: Call log_system_event("Process Terminated", pid) once file_log.h is implemented.
@@ -211,7 +212,7 @@ void terminate_process(int pid) {
 
     // Step 3: Decrement the global process counter
     process_count--;
-    printf("Success: Process %d has been terminated.\n", pid);
+    printf(GRN"Success: Process %d has been terminated.\n"RST, pid);
     //TODO: Missing log_event() implementation
 
     process_table[process_count].pid = -1; //explicitly clear the slot to prevent memory leaks
@@ -225,14 +226,14 @@ void suspend_process(int pid) {
         if (process_table[i].pid == pid) {
             // Can't suspend if already suspended
             if (strcmp(process_table[i].state, "Suspended") == 0) {
-                printf("Process %d is already suspended.\n", pid);
+                printf(RED"Process %d is already suspended.\n"RST, pid);
                 //TODO: Missing log_event() implementation
                 return;
             }
             
             // Only allow suspension from "Ready"
             if (strcmp(process_table[i].state, "Ready") != 0 && strcmp(process_table[i].state, "Running") != 0) {
-                printf("Error: Process %d is in state '%s' and cannot be suspended.\n", pid, process_table[i].state);
+                printf(RED"Error: Process %d is in state '%s' and cannot be suspended.\n"RST, pid, process_table[i].state);
                 //TODO: Missing log_event() implementation
                 return;
             }
@@ -243,7 +244,7 @@ void suspend_process(int pid) {
             return;
         }
     }
-    printf("Error: Cannot suspend. Process %d not found.\n", pid);
+    printf(RED"Error: Cannot suspend. Process %d not found.\n"RST, pid);
     //TODO: Missing log_event() implementation
 }
 
@@ -253,7 +254,7 @@ void resume_process(int pid) {
         if (process_table[i].pid == pid) {
             // Logic Check: Must be suspended to be resumed
             if (strcmp(process_table[i].state, "Suspended") != 0) {
-                printf("Error: Process %d is in state '%s' and cannot be resumed.\n", pid, process_table[i].state);
+                printf(RED"Error: Process %d is in state '%s' and cannot be resumed.\n"RST, pid, process_table[i].state);
                 //TODO: Missing log_event() implementation
                 return;
             }
@@ -264,6 +265,6 @@ void resume_process(int pid) {
             return;
         }
     }
-    printf("Error: Cannot resume. Process %d not found.\n", pid);
+    printf(RED"Error: Cannot resume. Process %d not found.\n"RST, pid);
     //TODO: Missing log_event() implementation
 }

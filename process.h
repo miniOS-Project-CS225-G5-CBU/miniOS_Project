@@ -9,6 +9,9 @@
 
 #define MAX_PROCESSES 10    // Maximum number of processes in the system
 
+//TO BE USED LATER!!
+typedef enum{NEW, READY, RUNNING, WAITING, TERMINATED}ProcessState;
+
 typedef struct              // Process Control Block (PCB) structure
 {
     int pid;
@@ -20,6 +23,7 @@ typedef struct              // Process Control Block (PCB) structure
     int turnaround_time;
     char state[15];
     int memory_required;
+    ProcessState states;
 } PCB;
 
 extern PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
