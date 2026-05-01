@@ -1,10 +1,10 @@
 // #include "process.h"
 #include <stdio.h>
 #include "menus.h"
-#include "scheduler_demo.c" // Include the implementation file to access its functions directly
+#include "scheduler.c" // Include the implementation file to access its functions directly
                     // (Temporary for demonstration purposes)
 
-#include "process_demo.c" // Include the implementation file to access its functions directly
+#include "process.c" // Include the implementation file to access its functions directly
                     // (Temporary for demonstration purposes)
 
 #include "file_log.c" // Include the implementation file to access its functions directly
