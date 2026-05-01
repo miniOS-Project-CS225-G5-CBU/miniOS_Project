@@ -1,13 +1,19 @@
 // #include "process.h"
-#include "file_log.h"
-#include "menus.h"
-#include "scheduler.h"
 #include <stdio.h>
+#include "menus.h"
+#include "scheduler_demo.c" // Include the implementation file to access its functions directly
+                    // (Temporary for demonstration purposes)
+
 #include "process_demo.c" // Include the implementation file to access its functions directly
                     // (Temporary for demonstration purposes)
+
+#include "file_log.c" // Include the implementation file to access its functions directly
+                    // (Temporary for demonstration purposes)
+                    
 int main(){
     int pid;
     int choice;
+    init_logger();
     while(1){
         choice = main_menu();
 
@@ -47,17 +53,27 @@ int main(){
                     system("cls");
                     display_process_table();           
                     break;
+                }else if(process_menu_choice == 6){
+                    main_menu();
+                    break;
                 }
                 break;
             }
-            
-            case 2:
-                // Test the CPU Scheduler (Priority)
-                run_priority();
-                system("pause"); // Pause so you can see the Gantt chart before menu clears screen
+            case 2: {
+                int cpu_scheduling_choice = cpu_scheduler_menu();
+                if(cpu_scheduling_choice == 1){
+                    run_fcfs();
+                    // system("pause");
+                }else if(cpu_scheduling_choice == 2){
+                    run_priority();
+                    // system("pause");
+                }else if(cpu_scheduling_choice == 3){
+                    main_menu();
+                }
                 break;
+            }
             case 3:
-                //display_logs(); TODO
+                //memory_management(); TODO
                 break;
             case 4:
                 //handle_scheduler(); TODO

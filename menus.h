@@ -2,7 +2,7 @@
 #define MENUS_H
 
 #include <stdio.h>
-#include "file_log.h"
+// #include "file_log.h"
 #include <stdlib.h>
 
 static inline void clear_input_buffer() {
@@ -80,6 +80,19 @@ static inline int process_management(){
     mp_choice = validateInput(1, 6); //Validate Function
 
     return mp_choice;
+}
+
+static inline int cpu_scheduler_menu(){
+    int choice;
+    system("cls");
+    printf("--- CPU Scheduling Algorithms ---\n");
+    printf("1. First-Come, First-Served (FCFS)\n");
+    printf("2. Priority Scheduling\n");
+    // printf("3. View Last Scheduling Results\n");
+    printf("3. Back to Main Menu\n");    
+    choice = validateInput(1, 3); //Validate Function
+
+    return choice;
 }
 
 static inline int go_back_menu(){

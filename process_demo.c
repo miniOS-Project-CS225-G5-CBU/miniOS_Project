@@ -1,5 +1,5 @@
-
 #include "process.h"
+#include "file_log.h"
 #include "menus.h"
 
 PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
@@ -9,6 +9,7 @@ int total_created_processes = 0; // Tracks total processes created for unique PI
 void create_process(){
     PCB new_process;
     int choice, trial_choice, go_back_choice;
+    int arrival_counter = 0;
     system("cls");
     
     if (process_count >= MAX_PROCESSES) {
@@ -25,11 +26,11 @@ void create_process(){
     }
     
 
-    char desc[40];
+    // char desc[40];
     system("cls");
-    printf("--- Create Emergency Task --- \n");
-    printf("Enter Emergency description: ");
-    scanf(" %39[^\n]", desc); // reads string with spaces
+    // printf("--- Create Emergency Task --- \n");
+    // printf("Enter Emergency description: ");
+    // scanf(" %39[^\n]", desc); // reads string with spaces
 
     int name_choice;
     new_process.pid = total_created_processes + 101;
@@ -47,19 +48,23 @@ void create_process(){
     new_process.burst_time = getPositiveInt(1, 10000, "Enter response time (ms): ");
     new_process.memory_required = getPositiveInt(1, 1000, "Enter required memory(KB): ");
     
-    new_process.arrival_time = (int)time(NULL);
+    new_process.arrival_time = arrival_counter;
     new_process.waiting_time = 0;
     new_process.turnaround_time = 0;
-
     strcpy(new_process.state, "Ready");
+
     process_table[process_count] = new_process;           
     process_count++;
+    arrival_counter++;
 
     // TODO allocate first fit best fit
 
+    //Log the creation
+    char log_msg[150];
+    sprintf(log_msg, "Process %s created | PID: %d | Priority: %d | Burst Time: %d ms | Memory: %d KB", new_process.name, new_process.pid, new_process.priority, new_process.burst_time, new_process.memory_required);
+    log_event(log_msg);
+
     printf("\nTask %s created successfully with PID %d. \n", new_process.name, new_process.pid);
-    
-    
     printf("\nTotal emergencies created: %d\n", process_count);
     
     go_back_choice = go_back_menu();
@@ -116,14 +121,13 @@ void change_state(int pid, char* new_state){
     int trial_choice;
     for(int i = 0; i < process_count; i++){
         if(process_table[i].pid == pid){
- 
-            printf("Process %s changed: %s -> %s.", process_table[i].name, process_table[i].state, new_state);
             
-            //TODO: Missing log_event() implementation
+            char log_msg[100];
 
+            sprintf(log_msg, "Process %s changed: %s -> %s.", process_table[i].name, process_table[i].state, new_state);
+            log_event(log_msg);
             strcpy(process_table[i].state, new_state);
-
-            // printf("Process %d change to state %s", pid, new_state);
+            printf("Process %d change to state %s\n", pid, new_state);
             return;
         }
     }
@@ -201,25 +205,47 @@ void suspend_process(int pid) {
     for (int i = 0; i < process_count; i++) {
         if (process_table[i].pid == pid) {
             // Can't suspend if already suspended
-            if (strcmp(process_table[i].state, "Suspended") == 0) {
-                printf("Process %d is already suspended.\n", pid);
+            if(strcmp(process_table[i].state, "Terminated") == 0) {
+                printf("Process %d is already terminated and cannot be suspended.\n", pid);
+                char log_msg[100];
+                sprintf(log_msg, "Suspend failed | PID: %d | Reason: Already Terminated", pid);
+                log_event(log_msg);
+
                 go_back_choice = go_back_menu();
                 if(go_back_choice == 1){
                     system("cls");
                     process_management();
                 }
-                //TODO: Missing log_event() implementation
+                return;
+            }
+
+            if (strcmp(process_table[i].state, "Waiting") == 0) {
+                printf("Process %d is already suspended.\n", pid);
+                char log_msg[100];
+                sprintf(log_msg, "Suspend failed | PID: %d | Reason: Already Suspended", pid);
+                log_event(log_msg);
+
+                go_back_choice = go_back_menu();
+                if(go_back_choice == 1){
+                    system("cls");
+                    process_management();
+                }
                 return;
             }
             // Only allow suspension from "Ready"
             if (strcmp(process_table[i].state, "Ready") != 0 && strcmp(process_table[i].state, "Running") != 0) {
                 printf("Error: Process %d is in state '%s' and cannot be suspended.\n", pid, process_table[i].state);
-                //TODO: Missing log_event() implementation
+                char log_msg[100];
+                sprintf(log_msg, "Suspend failed | PID: %d | Reason: Invalid State '%s'", pid, process_table[i].state);
+                log_event(log_msg);
                 return;
             }
             // If valid, delegate the update to change_state
+            char log_msg[100];
+            sprintf(log_msg, "Process %s suspended | PID: %d", process_table[i].name, pid);
+            log_event(log_msg);
             change_state(pid, "Waiting");
-            //TODO: Missing log_event() implementation
+
             go_back_choice = go_back_menu();
             if(go_back_choice == 1){
             system("cls");
@@ -229,7 +255,9 @@ void suspend_process(int pid) {
         }
     }
     printf("Error: Cannot suspend. Process %d not found.\n", pid);
-    //TODO: Missing log_event() implementation
+    char log_msg[100];
+    sprintf(log_msg, "Suspend failed | PID: %d | Reason: Process not found", pid);
+    log_event(log_msg);
 
     go_back_choice = go_back_menu();
     if(go_back_choice == 1){
@@ -246,19 +274,28 @@ void resume_process(int pid) {
     for (int i = 0; i < process_count; i++) {
         if (process_table[i].pid == pid) {
             // Logic Check: Must be suspended to be resumed
-            if (strcmp(process_table[i].state, "Suspended") != 0) {
+            if (strcmp(process_table[i].state, "Waiting") != 0) {
                 printf("Error: Process %d is in state '%s' and cannot be resumed.\n", pid, process_table[i].state);
+                char log_msg[100];
+                sprintf(log_msg, "Resume failed | PID: %d | Reason: Invalid State '%s'", pid, process_table[i].state);
+                log_event(log_msg);
+
                 go_back_choice = go_back_menu();
                 if(go_back_choice == 1){
                     system("cls");
                     process_management();
                 }
-                //TODO: Missing log_event() implementation
                 return;
             }
-            // Delegate update
+            
+            char log_msg[100];
+            sprintf(log_msg, "Process %s resumed | PID: %d", process_table[i].name, pid);
+            log_event(log_msg);
+
             change_state(pid, "Ready");
-            //TODO: Missing log_event() implementation
+
+            printf("Process %d resumed successfully.\n", pid);
+            
             go_back_choice = go_back_menu();
             if(go_back_choice == 1){
                 system("cls");
@@ -268,7 +305,10 @@ void resume_process(int pid) {
         }
     }
     printf("Error: Cannot resume. Process %d not found.\n", pid);
-    //TODO: Missing log_event() implementation
+    char log_msg[100];
+    sprintf(log_msg, "Resume failed | PID: %d | Reason: Process not found", pid);
+    log_event(log_msg);
+
     go_back_choice = go_back_menu();
     if(go_back_choice == 1){
         system("cls");
