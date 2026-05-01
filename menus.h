@@ -104,7 +104,18 @@ static inline int go_back_menu(){
 
 }
 
+static inline int file_management_menu(){
+    int fm_choice;
+    system("cls"); 
+    printf("--- File Management ---\n");
+    printf("1. Create File\n");
+    printf("2. Delete File\n");
+    printf("3. List Files / Disk Status\n");
+    printf("4. Back to Main Menu");
+    fm_choice = validateInput(1, 4);
 
+    return fm_choice;
 
+}
 
 #endif
