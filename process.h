@@ -21,18 +21,21 @@ typedef struct              // Process Control Block (PCB) structure
     int arrival_time;
     int waiting_time;
     int turnaround_time;
-    char state[15];
     int memory_required;
-    ProcessState states;
+    ProcessState state;
 } PCB;
 
 extern PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
 extern int process_count;   // Tracks the number of processes in the system
 extern int total_created_processes; // Tracks total processes created for unique PID assignment 
+extern int arrival_counter; // Global counter to assign arrival times sequentially
+
+
+const char* state_to_string(ProcessState state);
 
 void create_process();
 void display_process_table();
-void change_state(int pid, char *new_state);
+void change_state(int pid, ProcessState new_state);
 void terminate_process(int pid);
 void suspend_process(int pid);
 void resume_process(int pid);
