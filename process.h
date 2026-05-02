@@ -9,7 +9,7 @@
 
 #define MAX_PROCESSES 10    // Maximum number of processes in the system
 
-//TO BE USED LATER!!
+
 typedef enum{NEW, READY, RUNNING, WAITING, TERMINATED}ProcessState;
 
 typedef struct              // Process Control Block (PCB) structure

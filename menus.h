@@ -95,15 +95,6 @@ static inline int cpu_scheduler_menu(){
     return choice;
 }
 
-static inline int go_back_menu(){
-    int go_back_choice;
-    printf("\nPress 1 to go to previous menu, 0 to go to Main Menu ");
-    go_back_choice = validateInput(0, 1);
-
-    return go_back_choice;
-
-}
-
 static inline int file_management_menu(){
     int fm_choice;
     system("cls"); 
@@ -115,6 +106,40 @@ static inline int file_management_menu(){
     fm_choice = validateInput(1, 4);
 
     return fm_choice;
+
+}
+
+static inline int file_log_menu(){
+    int fl_choice;
+    system("cls"); 
+    printf("--- File Log ---\n");
+    printf("1. View Log\n");
+    printf("2. Clear Log\n");
+    printf("3. Back to Main Menu");
+    fl_choice = validateInput(1, 3);
+
+    return fl_choice;
+
+}
+
+static inline int deadlock_handling_menu(){
+    int dh_choice;
+    system("cls");
+    printf("--- Deadlock Handling ---\n");
+    printf("1. Request Resources\n");
+    printf("2. View Resource Table\n");
+    printf("3. Back to Main Menu\n");
+    dh_choice = validateInput(1, 3);
+
+    return dh_choice;
+}
+
+static inline int go_back_menu(){
+    int go_back_choice;
+    printf("\nPress 1 to go to previous menu, 0 to go to Main Menu ");
+    go_back_choice = validateInput(0, 1);
+
+    return go_back_choice;
 
 }
 

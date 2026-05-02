@@ -96,3 +96,13 @@ int delete_file(const char *name){
     return -1;
 }
 
+//Test function to demonstrate file management operations
+int main(){
+    init_file_management();
+    create_file("file1.txt", 2048);
+    create_file("file2.txt", 4096);
+    view_files();
+    delete_file("file1.txt");
+    view_files();
+    return 0;
+}

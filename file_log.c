@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <time.h>
 #include "file_log.h"
+#include "menus.h"
 
 void init_logger(){
     FILE* file = fopen(LOG_FILE, "w");
@@ -38,6 +39,7 @@ void log_event(char* message){
 
 
 void view_log(){
+    int go_back_choice;
     // open in read mode, if file doesnt exist it returns NULL
     FILE* file = fopen(LOG_FILE, "r");
 
@@ -47,7 +49,7 @@ void view_log(){
         return;
     }
 
-    printf("\n============ SYSTEM LOG ===========\n");
+    printf("\n================= SYSTEM LOG ================\n");
     char line[256];
     int line_count = 0;
 
@@ -60,13 +62,32 @@ void view_log(){
         printf("Log file is empty. \n");
     }
 
-    printf("=================================\n");
+    printf("================================================\n");
     printf("Total log entries: %d\n", line_count);
     fclose(file);
+    go_back_choice = go_back_menu();
+    if (go_back_choice == 1){
+        system("cls");
+        file_log_menu();
+    } else {
+        system("cls");
+        main_menu();
+    }
+    system("pause");
 }
 
 void clear_log(){
+    int go_back_choice;
     // opening in write mode "w" automatically wipes the file content, effectively clearing it. If the file doesn't exist, it creates a new one.
     init_logger();
     printf("Log file cleared successfully.\n");
+    go_back_choice = go_back_menu();
+    if (go_back_choice == 1){
+        system("cls");
+        file_log_menu();
+    } else {
+        system("cls");
+        main_menu();
+    }
+    system("pause");
 }

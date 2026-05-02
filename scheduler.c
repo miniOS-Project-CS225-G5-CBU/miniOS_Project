@@ -13,7 +13,7 @@ void run_fcfs() {
     int n = 0;
 
     for (int i = 0; i < process_count; i++) {
-        if (strcmp(process_table[i].state, "New") == 0 || strcmp(process_table[i].state, "Ready") == 0) {
+        if (process_table[i].state == NEW || process_table[i].state == READY) {
             sorted_processes[n] = process_table[i];
             n++;
         }
@@ -44,23 +44,22 @@ void run_fcfs() {
         sorted_processes[i].turnaround_time = sorted_processes[i].waiting_time + sorted_processes[i].burst_time;
 
         //move to running state
-        change_state(sorted_processes[i].pid, "Running");
+        change_state(sorted_processes[i].pid, RUNNING);
         printf("Executing %s for %d ms..\n", sorted_processes[i].name, sorted_processes[i].burst_time);
         sleep(1); // Simulate CPU burst - 1 second per process for demo purposes
 
         //advance time
         current_time += sorted_processes[i].burst_time;
         //mark as terminated
-        change_state(sorted_processes[i].pid, "Terminated");
+        change_state(sorted_processes[i].pid, TERMINATED);
 
         //Update the original process table with the new timing and state 
         for(int k = 0; k < process_count; k++){
             if(process_table[k].pid == sorted_processes[i].pid){
                 process_table[k].waiting_time = sorted_processes[i].waiting_time;
                 process_table[k].turnaround_time = sorted_processes[i].turnaround_time;
-                // strcpy(process_table[k].state, sorted_processes[i].state); 
+                process_table[k].state = sorted_processes[i].state;
                 break;
-
             }
         }
         
@@ -209,7 +208,7 @@ void run_priority() {
     int num_processes = 0;
 
     for (int i = 0; i < process_count; i++) {
-        if (strcmp(process_table[i].state, "New") == 0 || strcmp(process_table[i].state, "Ready") == 0) {
+        if (process_table[i].state == NEW || process_table[i].state == READY) {
             sorted_processes[num_processes] = process_table[i];
             num_processes++;
         }
@@ -241,14 +240,14 @@ void run_priority() {
         sorted_processes[i].turnaround_time = sorted_processes[i].waiting_time + sorted_processes[i].burst_time;
 
         //move to running state
-        change_state(sorted_processes[i].pid, "Running");
+        change_state(sorted_processes[i].pid, RUNNING);
         printf("\nExecuting %s for %d ms...\n", sorted_processes[i].name, sorted_processes[i].burst_time);
         sleep(1); // Simulate CPU burst - 1 second per process for demo purposes
 
         //advance time
         current_time += sorted_processes[i].burst_time;
         //mark as terminated
-        change_state(sorted_processes[i].pid, "Terminated");
+        change_state(sorted_processes[i].pid, TERMINATED);
 
         //Update the original process table with the new timing and state 
         for(int k = 0; k < process_count; k++){
