@@ -77,7 +77,7 @@ int main(){
                 // display_memory_map();
                 break;
             }
-            case 4:{
+            /*case 4:{
                 int deadlock_choice = deadlock_handling_menu();
                 if(deadlock_choice == 1){
                     printf("Enter PID requesting resources: ");
@@ -95,7 +95,7 @@ int main(){
                     main_menu();
                 }
                 break;
-            }
+            }*/
             case 5:{
                 int file_log_choice = file_log_menu();
                 if(file_log_choice == 1){

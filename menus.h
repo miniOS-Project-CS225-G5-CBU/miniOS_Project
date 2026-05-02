@@ -104,9 +104,8 @@ static inline int file_management_menu(){
     printf("3. List Files / Disk Status\n");
     printf("4. Back to Main Menu");
     fm_choice = validateInput(1, 4);
-
+    
     return fm_choice;
-
 }
 
 static inline int file_log_menu(){
