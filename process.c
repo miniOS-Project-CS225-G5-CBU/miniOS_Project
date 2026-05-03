@@ -1,6 +1,7 @@
 #include "process.h"
 #include "file_log.h"
 #include "menus.h"
+#include "memory.h"
 
 PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
 int process_count = 0; // Tracks the number of processes in the system
@@ -68,7 +69,12 @@ void create_process(){
     process_count++;
     arrival_counter++;
 
-    // TODO allocate first fit best fit
+    // Allocate memory for the new process
+    if (alloc_memory(new_process.pid, new_process.memory_required * 1024) == 0) {
+        init_page_table(new_process.pid);
+    } else {
+        printf(RED "Memory allocation failed for PID %d. Process created but lacks memory resources.\n" RST, new_process.pid);
+    }
 
     //Log the creation
     char log_msg[150];
@@ -197,9 +203,8 @@ void terminate_process(int pid) {
     }
     change_state(pid, TERMINATED);
     // --- INTEGRATION POINT: SYSTEM RESOURCE CLEANUP ---
-    // This part ensures that memory is released back to the OS before the PCB is removed.
-    // TODO: Call free_memory_block(pid, memory_to_free) once memory.h is implemented.
-    printf("Integration: Releasing %d KB of memory from PID %d...\n", memory_to_free, pid);
+    // Releasing memory back to the system
+    free_memory(pid);
 
     char log_msg[100];
     sprintf(log_msg, "Process PID %d terminated | Memory freed: %d KB", pid, memory_to_free);

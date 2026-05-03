@@ -4,14 +4,30 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <limits.h>
 
 #define MAX_RAM_SIZE (2*1024*1024) //2MB total ram
 #define KERNEL_RESERVED 0x80000 //First 512KB reserved for kernel
 #define DISK_START 0x180000 //Where the 64KB disk sits in ram
+#define PAGE_SIZE 4096 // 4KB pages
+#define MAX_PAGES (MAX_RAM_SIZE / PAGE_SIZE)
+#define MAX_PROCESSES 10
 
-uint8_t system_ram[MAX_RAM_SIZE];
+extern uint8_t system_ram[MAX_RAM_SIZE];
 
 typedef enum {FIRST_FIT ,BEST_FIT, WORST_FIT} allocStrategies;
+
+typedef struct {
+    int valid;
+    int frame_number;
+} PageTableEntry;
+
+typedef struct {
+    PageTableEntry pages[MAX_PAGES];
+    int pid;
+} PageTable;
+
+extern PageTable page_tables[MAX_PROCESSES];
 
 // Linked list for tracking memory partitions
 typedef struct MemoryBlock {
@@ -23,17 +39,17 @@ typedef struct MemoryBlock {
 } MemoryBlock;
 
 void init_memory(); //DONE
-void init_page_table(int pid); //  To create the mapping for a specific process.
-void init_paging(); //Additional (optional)
+void init_page_table(int pid); //DONE To create the mapping for a specific process.
+void init_paging(); //DONE Additional (optional)
 
-float calc_fragmentation();
-void get_usage_stats();
-void set_algorith(allocStrategies choice); //Best Fit, Worst Fit and First Fit
-int translate_addr(int pid, int virtual_addr); //To simulate how the CPU would find the physical data in the 2 MB RAM pool.
+float calc_fragmentation(); //DONE
+void get_usage_stats(); //DONE
+void set_algorithm(allocStrategies choice); // DONE Best Fit, Worst Fit and First Fit
+int translate_addr(int pid, int virtual_addr); // DONE To simulate how the CPU would find the physical data in the 2 MB RAM pool.
 void display_memory_map(); //DONE
 
 void merge_blocks(); // DONE When free_memory() is called
 void free_memory(int pid); //DONE
-int alloc_memory(int pid, int size); //Memory allocation
+int alloc_memory(int pid, int size); // DONE Memory allocation
 
 #endif /*MEMORY_H*/

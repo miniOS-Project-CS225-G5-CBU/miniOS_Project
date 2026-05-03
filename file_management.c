@@ -4,6 +4,7 @@
 
 DiskStorage disk_storage[MAX_FILES];
 int current_disk_usage = 0;
+char message[256];
 
 // Marks all file slots as inactive and resets disk usage to zero
 void init_file_management() {
@@ -13,7 +14,8 @@ void init_file_management() {
         memset(disk_storage[i].name, 0, sizeof(disk_storage[i].name)); //Clear file name
     }
     current_disk_usage = 0; //Reset disk usage to zero
-    //TODO: Missing log_event() implementation
+    snprintf(message, sizeof(message), "File system initialized");
+    log_event(message);
 }
 
 // Creates a file entry if there is available space
@@ -21,14 +23,16 @@ int create_file(const char* name, int size) {
     if (size <= 0) return -4; //Check if size is valid
     if (current_disk_usage + size > MAX_DISK_SPACE) { //Check if disk space is available
         printf(RED"Error: Disk space is full.\n"RST);
-        //TODO: Missing log_event() implementation
+        snprintf(message, sizeof(message), "Error: Disk space is full");
+        log_event(message);
         return -1;
     };
 
     for(int i = 0; i < MAX_FILES; i++){
         if(disk_storage[i].is_active && strcmp(disk_storage[i].name, name) == 0){ //Check if file already exists
             printf(RED"File creation failed: File already exists!"RST);
-            //TODO: Missing log_event() implementation
+            snprintf(message, sizeof(message), "Error: File %s already exists", name);
+            log_event(message);
             return -2;
         }
     }
@@ -42,9 +46,9 @@ int create_file(const char* name, int size) {
             disk_storage[i].used_blocks = 0; //Reset used blocks count
             current_disk_usage += size; //Update disk usage
 
-            //TODO: Missing log_event() implementation
+            
             snprintf(message, sizeof(message), GRN "File created: %s (%d KB)"RST, name, size / 1024);
-            //TODO: Missing log_event() implementation
+            log_event(message);
             return 0;
         }
     }
@@ -87,22 +91,13 @@ int delete_file(const char *name){
             current_disk_usage -= disk_storage[i].size;
 
             snprintf(message, sizeof(message), GRN "File succesfully deleted: %s"RST, name);
-            //TODO log event
+            log_event(message);  
             return 0;
         }
     }
     printf(RED "File deletion failed: File not fount"RST);
-    //TODO log event
+    log_event(message);
     return -1;
 }
 
-//Test function to demonstrate file management operations
-int main(){
-    init_file_management();
-    create_file("file1.txt", 2048);
-    create_file("file2.txt", 4096);
-    view_files();
-    delete_file("file1.txt");
-    view_files();
-    return 0;
-}
+

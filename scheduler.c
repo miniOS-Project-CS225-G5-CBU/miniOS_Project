@@ -3,9 +3,8 @@
 // #include "menus.h"
 #include "file_log.h"
 #include "process.h"
-#include <string.h>
+//#include <string.h>
 #include <unistd.h>
-
 
 void run_fcfs() {
     // Step 1 - Copy only "New" or "Ready" processes to a local array for scheduling

@@ -2,19 +2,22 @@
 #include <stdio.h>
 #include "menus.h"
 #include "deadlock.h"
-#include "scheduler.c" // Include the implementation file to access its functions directly
-                    // (Temporary for demonstration purposes)
+#include "file_management.h"
+#include "scheduler.h"
 
-#include "process.c" // Include the implementation file to access its functions directly
-                    // (Temporary for demonstration purposes)
+#include "process.h"
 
-#include "file_log.c" // Include the implementation file to access its functions directly
-                    // (Temporary for demonstration purposes)
+#include "file_log.h"
+#include "memory.h"
                     
 int main(){
     int pid;
     int choice;
     init_logger();
+    init_memory();
+    init_paging();
+    //init_resources(); Waiting for deadlock handling module
+    init_file_management();
     while(1){
         choice = main_menu();
 
@@ -74,7 +77,32 @@ int main(){
                 break;
             }
             case 3:{
-                // display_memory_map();
+                int memory_menu_choice = memory_management_menu();
+                if(memory_menu_choice == 1){
+                    int pid_free;
+                    printf("Enter PID to free memory: ");
+                    if(scanf("%d", &pid_free) == 1){
+                        clear_input_buffer();
+                        free_memory(pid_free);
+                        system("pause");
+                    }
+                } else if(memory_menu_choice == 2){
+                    system("cls");
+                    display_memory_map();
+                    system("pause");
+                } else if(memory_menu_choice == 3){
+                    system("cls");
+                    get_usage_stats();
+                    system("pause");
+                } else if(memory_menu_choice == 4){
+                    system("cls");
+                    printf("Choose Allocation Strategy:\n1. First Fit\n2. Best Fit\n3. Worst Fit\n");
+                    int strategy = validateInput(1, 3);
+                    set_algorithm((allocStrategies)(strategy - 1));
+                    system("pause");
+                } else if(memory_menu_choice == 5){
+                    // Return to main menu
+                }
                 break;
             }
             /*case 4:{

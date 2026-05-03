@@ -30,6 +30,6 @@ void view_files();
 int get_file_size(const char *name);
 int get_disk_usage();
 
-char message[256];
+extern char message[256];
 
 #endif

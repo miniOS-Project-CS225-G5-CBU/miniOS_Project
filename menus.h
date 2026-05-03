@@ -121,6 +121,20 @@ static inline int file_log_menu(){
 
 }
 
+static inline int memory_management_menu(){
+    int mm_choice;
+    system("cls"); 
+    printf("--- Memory Management ---\n");
+    printf("1. Free Memory\n");
+    printf("2. Display Memory Map\n");
+    printf("3. Display Usage Statistics\n");
+    printf("4. Set Allocation Strategy\n");
+    printf("5. Back to Main Menu");
+    mm_choice = validateInput(1, 5);
+    
+    return mm_choice;
+}
+
 static inline int deadlock_handling_menu(){
     int dh_choice;
     system("cls");
