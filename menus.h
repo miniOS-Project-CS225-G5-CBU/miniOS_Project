@@ -5,6 +5,15 @@
 // #include "file_log.h"
 #include <stdlib.h>
 
+#ifdef _WIN32
+    #define CLEAR_SCREEN() system("cls")
+    #define PAUSE_SCREEN() system("pause")
+#else
+    // Native Unix/ANSI standard
+    #define CLEAR_SCREEN() printf("\033[H\033[2J")
+    #define PAUSE_SCREEN() do { printf("\nPress Enter to continue..."); clear_input_buffer(); getchar(); } while(0)
+#endif
+
 static inline void clear_input_buffer() {
   int c;
   while ((c = getchar()) != '\n' && c != EOF) {
@@ -46,7 +55,7 @@ static inline int getPositiveInt(int min, int max, const char* prompt) {
 
 static inline int main_menu(){
     int choice;
-    system("cls");
+    CLEAR_SCREEN();
   
     printf("--- Emergency Response Centre Main Menu ---\n");
     printf("1. Process Management \n");
@@ -84,7 +93,7 @@ static inline int process_management(){
 
 static inline int cpu_scheduler_menu(){
     int choice;
-    system("cls");
+    CLEAR_SCREEN();
     printf("--- CPU Scheduling Algorithms ---\n");
     printf("1. First-Come, First-Served (FCFS)\n");
     printf("2. Priority Scheduling\n");

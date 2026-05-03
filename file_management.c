@@ -56,7 +56,7 @@ int create_file(const char* name, int size) {
 }
 
 void view_files(){
-    printf("\n--- File System Directory ---\n");
+    printf(C"\n--- File System Directory ---\n"RST);
     printf("%-20s | %-10s\n", "File Name", "Size (KB)");
     printf("-------------------------------------------\n");
     int counter = 0;

@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include "scheduler.h"
-// #include "menus.h"
+#include "menus.h"
 #include "file_log.h"
 #include "process.h"
 //#include <string.h>
@@ -74,7 +74,7 @@ void run_fcfs() {
     display_scheduling_table(sorted_processes, n);
     display_metrics(sorted_processes, n);
     log_event("FCFS scheduling completed.");
-    system("pause");
+    PAUSE_SCREEN();
 }
 
 // void print_gantt_chart(PCB sorted[], int n) {
@@ -270,6 +270,6 @@ void run_priority() {
     display_scheduling_table(sorted_processes, num_processes);
     display_metrics(sorted_processes, num_processes);
     log_event("Priority scheduling completed."); 
-    system("pause");
+    PAUSE_SCREEN();
 }
 

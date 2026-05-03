@@ -1,9 +1,0 @@
----- Emergency Response Centre System Log ----
-[03:22:11] Initializing memory manager
-[03:22:11] Initializing paging system
-[03:22:11] File system initialized
-[03:22:31] Memory allocated: 12288 KB to PID 101 at address 0
-[03:22:31] Initializing page table for PID 101
-[03:22:31] Process AMBULANCE created | PID: 101 | Priority: 2 | Burst Time: 21 ms | Memory: 12 KB
-[03:24:00] Process AMBULANCE suspended | PID: 101
-[03:24:00] Process AMBULANCE state changed: Ready -> Waiting
