@@ -134,23 +134,40 @@ void run_fcfs() {
 void print_gantt_chart(PCB sorted[], int n) {
     printf("\n==================== GANTT CHART ====================\n");
 
-    // Top row — name boxes, width proportional to burst time
+    // calculate box widths first and store them
+    int widths[MAX_PROCESSES];
+    for (int i = 0; i < n; i++) {
+        widths[i] = sorted[i].burst_time * 2;
+        if (widths[i] < 12) widths[i] = 12;
+    }
+
+    // top row — name boxes
     printf("|");
     for (int i = 0; i < n; i++) {
-        int width = sorted[i].burst_time * 2;
-        if (width < 12) width = 12;  // minimum width
-        printf(" %-*s|", width, sorted[i].name);
+        printf(" %-*s|", widths[i], sorted[i].name);
     }
     printf("\n");
 
-    // Bottom row — time markers aligned to box boundaries
+    // bottom row — time markers
+    // each box total width = widths[i] + 2 (for the space and | character)
     int current_time = sorted[0].arrival_time;
     printf("%d", current_time);
+
     for (int i = 0; i < n; i++) {
-        int width = sorted[i].burst_time * 2;
-        if (width < 12) width = 12;
         current_time += sorted[i].burst_time;
-        printf("%-*d", width + 2, current_time);
+
+        // total box width = width + 2 (space before name + pipe at end)
+        int box_total = widths[i] + 2;
+
+        // print the time number right-aligned to match the pipe boundary
+        char time_str[20];
+        sprintf(time_str, "%d", current_time);
+        int time_len = strlen(time_str);
+
+        // pad with spaces until we reach the pipe position
+        int spaces = box_total - time_len;
+        for (int s = 0; s < spaces; s++) printf(" ");
+        printf("%s", time_str);
     }
     printf("\n");
     printf("=====================================================\n");

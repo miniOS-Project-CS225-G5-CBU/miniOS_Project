@@ -144,6 +144,19 @@ static inline int memory_management_menu(){
     return mm_choice;
 }
 
+static inline int my_memory_management_menu(){
+    int mm_choice;
+    system("cls"); 
+    printf("--- Memory Management ---\n");
+    printf("1. Display Memory Map\n");
+    printf("2. Allocate Memory\n");
+    printf("3. Deallocate Memory\n");
+    printf("4. Back to Main Menu");
+    mm_choice = validateInput(1, 4);
+    
+    return mm_choice;
+}
+
 static inline int deadlock_handling_menu(){
     int dh_choice;
     system("cls");

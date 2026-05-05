@@ -1,1 +1,1 @@
-bin/.vscode/c_cpp_properties.json
+gcc main_demo.c process_demo.c scheduler.c memory_demo.c file_log.c file_management.c deadlock.c -o os

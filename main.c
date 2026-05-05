@@ -105,33 +105,55 @@ int main(){
                 }
                 break;
             }
-            /*case 4: { // Deadlock Handling
+            case 4: { // Deadlock Handling
                 while(1){
                     int deadlock_choice = deadlock_handling_menu();
                     if(deadlock_choice == 1){
                         printf("Enter PID requesting resources: ");
                         int d_pid; 
                         if (scanf("%d", &d_pid) == 1) {
-                            clear_input_buffer();
-                            int request[NUM_RESOURCES];
-                            printf("Enter units requested for each resource: \n");
-                            for(int i = 0; i < NUM_RESOURCES; i++){
-                                printf(" %s: ", resource_names[i]);
-                                scanf("%d", &request[i]);
+                            
+                            // find process index
+                            int proc_index = -1;
+                            for(int i = 0; i < process_count; i++){
+                                if (process_table[i].pid == d_pid){ proc_index = i; break;}
                             }
-                            clear_input_buffer();
+                            if (proc_index == -1){ printf("PID %d not found.\n"); break; }
+
+                            // set max need if not already set
+                            int max_set = 0;
+                            for(int j = 0; j < NUM_RESOURCES; j++){
+                                if (max_need[proc_index][j] > 0){ max_set = 1; break;}
+                            }
+                            if(!max_set){
+                                printf("Set maximum need for this process:\n");
+                                for(int j = 0; j < NUM_RESOURCES; j++){
+                                    printf( "Max %s: ", resource_names[j]);
+                                    scanf("%d", &max_need[proc_index][j]);
+                                }
+                            }
+
+                            // now get the actual request
+                            int request[NUM_RESOURCES];
+                            printf("Enter units to request:\n");
+                            for(int j = 0; j < NUM_RESOURCES; j++){
+                                printf("%s: ", resource_names[j]);
+                                scanf("%d", &request[j]);
+                            }
                             request_resources(d_pid, request);
                             PAUSE_SCREEN();
+                            break;
                         }
                     }else if(deadlock_choice == 2){
-                        display_resource_status();
+                        CLEAR_SCREEN();
+                        display_resource_table();
                         PAUSE_SCREEN();
                     }else if(deadlock_choice == 3){
                         break; // Exit to Main Menu
                     }
                 }
                 break;
-            }*/
+            }
             case 5: { // File Management / Logs
                 while(1){
                     int file_log_choice = file_log_menu();

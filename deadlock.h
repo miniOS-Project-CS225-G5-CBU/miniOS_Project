@@ -24,6 +24,6 @@ void init_resources();
 void request_resources(int pid, int request[]);
 // void release_resources(int pid, int release[]);
 int is_safe_state();
-void display_resource_status();
+void display_resource_table();
 
 #endif

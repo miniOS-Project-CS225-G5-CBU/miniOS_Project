@@ -3,15 +3,17 @@
 #include "file_log.h"
 #include "menus.h"
 
-void init_logger(){
+void init_logger() {
     FILE* file = fopen(LOG_FILE, "w");
-    if(file){
-        fprintf(file, "---- Emergency Response Centre System Log ----\n");
-    }else {
-        printf(RED"Error: Could not open log file for initializing.\n"RST);
+
+    if (file == NULL) {
+        printf("Error: Could not initialize log file.\n");
         return;
     }
+
     fclose(file);
+    log_event("File Management module initialized");
+    printf("Log file initialized.\n");
 }
 
 void log_event(char* message){
@@ -39,7 +41,7 @@ void view_log(){
         return;
     }
 
-    printf("\n================= SYSTEM LOG ================\n");
+    printf("\n=========================================== SYSTEM LOG ===========================================\n");
     char line[256];
     int line_count = 0;
 
@@ -52,7 +54,7 @@ void view_log(){
         printf(RED"Log file is empty. \n"RST);
     }
 
-    printf("================================================\n");
+    printf("==================================================================================================\n");
     printf("Total log entries: %d\n", line_count);
     fclose(file);
 }
