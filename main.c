@@ -95,7 +95,7 @@ int main(){
                         PAUSE_SCREEN();
                     } else if(memory_menu_choice == 4){
                         CLEAR_SCREEN();
-                        printf("Choose Allocation Strategy:\n1. First Fit\n2. Best Fit\n3. Worst Fit\n");
+                        printf("Choose Allocation Strategy:\n1. First Fit\n2. Best Fit\n");
                         int strategy = validateInput(1, 3);
                         set_algorithm((allocStrategies)(strategy - 1));
                         PAUSE_SCREEN();
