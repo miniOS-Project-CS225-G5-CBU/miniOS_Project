@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include <limits.h>
 
-#define MAX_BLOCKS 8 // To be removed.
+#define MAX_BLOCKS 20 // To be removed.
 #define MAX_RAM_SIZE (2*1024*1024) //2MB total ram
 #define KERNEL_RESERVED 0x80000 //First 512KB reserved for kernel
 #define DISK_START 0x180000 //Where the 64KB disk sits in ram
@@ -16,7 +16,7 @@
 
 extern uint8_t system_ram[MAX_RAM_SIZE];
 
-typedef enum {FIRST_FIT ,BEST_FIT} allocStrategies;
+typedef enum {FIRST_FIT, BEST_FIT} allocStrategies;
 
 typedef struct {
     int valid;
@@ -41,6 +41,7 @@ typedef struct MemoryBlock {
     struct MemoryBlock *next;
 } MemoryBlock;
 
+//Global memory pool
 extern MemoryBlock memory_pool[MAX_BLOCKS];
 
 void init_memory(); //DONE

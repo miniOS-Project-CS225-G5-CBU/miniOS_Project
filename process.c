@@ -46,18 +46,20 @@ void create_process(){
     new_process.arrival_time = arrival_counter;
     new_process.waiting_time = 0;
     new_process.turnaround_time = 0;
-    new_process.state = READY;
+
+    // Check if memory and other resources are allocated before making it READY
+    if (alloc_memory(new_process.pid, new_process.memory_required) != -1) {
+        init_page_table(new_process.pid);
+        new_process.state = READY;
+    } else {
+        printf(RED "Resource allocation failed for PID %d. Process marked as NEW.\n" RST, new_process.pid);
+        new_process.state = NEW;
+    }
 
     process_table[process_count] = new_process;           
     process_count++;
     arrival_counter++;
 
-    // Allocate memory for the new process
-    if (alloc_memory(new_process.pid, new_process.memory_required * 1024) == 0) {
-        init_page_table(new_process.pid);
-    } else {
-        printf(RED "Memory allocation failed for PID %d. Process created but lacks memory resources.\n" RST, new_process.pid);
-    }
 
     //Log the creation
     char log_msg[150];
@@ -66,6 +68,8 @@ void create_process(){
 
     printf(GRN"\nTask %s created successfully with PID %d. \n"RST, new_process.name, new_process.pid);
     printf("\nTotal emergencies created: %d\n", process_count);
+    usleep(1000000);
+    CLEAR_SCREEN();
 }
 
 void display_process_table(){
@@ -151,6 +155,8 @@ void terminate_process(int pid) {
 
     process_count--;
     printf(GRN"Success: Process %d has been terminated.\n"RST, pid);
+    usleep(1000000);
+    CLEAR_SCREEN();
 }
 
 void suspend_process(int pid) {
@@ -167,6 +173,8 @@ void suspend_process(int pid) {
             }
             change_state(pid, WAITING);
             printf(GRN"Process %d suspended successfully.\n"RST, pid);
+            usleep(1000000);
+            CLEAR_SCREEN();
             return;
         }
     }
@@ -183,6 +191,8 @@ void resume_process(int pid) {
             }
             change_state(pid, READY);
             printf(GRN"Process %d resumed successfully.\n"RST, pid);
+            usleep(1000000);
+            CLEAR_SCREEN();
             return;
         }
     }

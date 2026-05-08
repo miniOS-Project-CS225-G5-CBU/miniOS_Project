@@ -1,6 +1,7 @@
 #include "file_management.h"
 #include "file_log.h"
 #include <string.h>
+#include "menus.h"
 
 DiskStorage disk_storage[MAX_FILES];
 int current_disk_usage = 0;
@@ -25,6 +26,8 @@ int create_file(const char* name, int size) {
         printf(RED"Error: Disk space is full.\n"RST);
         snprintf(message, sizeof(message), "Error: Disk space is full");
         log_event(message);
+        usleep(1000000);
+        CLEAR_SCREEN();
         return -1;
     };
 
@@ -33,6 +36,8 @@ int create_file(const char* name, int size) {
             printf(RED"File creation failed: File already exists!"RST);
             snprintf(message, sizeof(message), "Error: File %s already exists", name);
             log_event(message);
+            usleep(1000000);
+            CLEAR_SCREEN();
             return -2;
         }
     }
@@ -46,12 +51,16 @@ int create_file(const char* name, int size) {
             disk_storage[i].used_blocks = 0; //Reset used blocks count
             current_disk_usage += size; //Update disk usage
 
-            
+            printf(GRN"File created: %s (%d KB)"RST, name, size);
             snprintf(message, sizeof(message), GRN "File created: %s (%d KB)"RST, name, size / 1024);
             log_event(message);
+            usleep(1000000);
+            CLEAR_SCREEN();
             return 0;
         }
     }
+    usleep(1000000);
+    CLEAR_SCREEN();
     return -3;
 }
 
@@ -62,15 +71,15 @@ void view_files(){
     int counter = 0;
     for(int i = 0; i < MAX_FILES; i++){
         if(disk_storage[i].is_active){
-            printf("%-20s | %d\n", disk_storage[i].name, disk_storage[i].size / 1024);
+            printf("%-20s | %d KB\n", disk_storage[i].name, disk_storage[i].size);
             counter++;
         }
     }
     if(counter == 0){
         printf(RED"No files found on disk.\n"RST);
     }
-    printf("------------------------------------\n");
-    printf(C"Disk Usage: %d / %d KB\n"RST, current_disk_usage / 1024, MAX_DISK_SPACE / 1024);
+    printf("------------------------------------------\n");
+    printf(C"Disk Usage: %d / %d KB\n"RST, current_disk_usage, MAX_DISK_SPACE / 1024);
 }
 
 int get_disk_usage(){ return current_disk_usage; }
@@ -90,13 +99,18 @@ int delete_file(const char *name){
             disk_storage[i].is_active = 0;
             current_disk_usage -= disk_storage[i].size;
 
+            printf(GRN "File succesfully deleted: %s"RST, name);
             snprintf(message, sizeof(message), GRN "File succesfully deleted: %s"RST, name);
             log_event(message);  
+            usleep(1000000);
+            CLEAR_SCREEN();
             return 0;
         }
     }
     printf(RED "File deletion failed: File not fount"RST);
     log_event(message);
+    usleep(1000000);
+    CLEAR_SCREEN();
     return -1;
 }
 

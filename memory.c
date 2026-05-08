@@ -1,5 +1,6 @@
 #include "memory.h"
 #include "file_log.h"
+#include "menus.h"
 
 MemoryBlock *memory_list = NULL;
 allocStrategies current_strategy = FIRST_FIT;
@@ -84,10 +85,14 @@ void set_algorithm(allocStrategies choice){
         sprintf(log_msg, "Memory allocation strategy set to Best Fit");
     }
     log_event(log_msg);
+    usleep(1000000);
+    CLEAR_SCREEN();
 }
 
 void init_memory() {
-    log_event("Initializing memory manager with 8 fixed partitions");
+    char msg[64];
+    sprintf(msg, "Initializing memory manager with %d fixed partitions", MAX_BLOCKS);
+    log_event(msg);
 
     // Clean up existing list if re-initialized
     if (memory_list != NULL) {
@@ -100,11 +105,11 @@ void init_memory() {
         memory_list = NULL;
     }
 
-    int sizes[] = {64, 128, 64, 256, 128, 192, 128, 64};
+    int sizes[MAX_BLOCKS] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1};
     int current_addr = 0;
     MemoryBlock *last = NULL;
 
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < MAX_BLOCKS; i++) {
         MemoryBlock *new_node = (MemoryBlock *)malloc(sizeof(MemoryBlock));
         if (!new_node) return;
 
@@ -135,6 +140,8 @@ void free_memory(int pid){
             printf(GRN"Memory freed for PID %d (%d KB)\n"RST, pid, current->size);
             sprintf(log_msg, "Memory freed for PID %d (%d KB)", pid, current->size);
             log_event(log_msg);
+            usleep(1000000);
+            CLEAR_SCREEN();
             return;
         }
         current = current->next;
@@ -142,22 +149,24 @@ void free_memory(int pid){
     printf(RED"Failed to free memory: PID %d not found\n"RST, pid);
     sprintf(log_msg, "Failed to free memory: PID %d not found", pid);
     log_event(log_msg);
+    usleep(1000000);
+    CLEAR_SCREEN();
 }
 
 void display_memory_map(){
-    printf("\n--- Memory Status (Total: %d MB) ---\n", (MAX_RAM_SIZE/1024));
-    printf("Status\tSize\tAddr\tPID\n");
+    printf("\n--- Memory Status (Total: %d MB) ---\n", ((MAX_RAM_SIZE/1024)/1024));
+    printf("Status\tSize (KB)\tAddr\tPID\n");
     MemoryBlock *current = memory_list;
     int free_mem = 0;
 
     while(current != NULL){
-        printf("%s\t%d\t%d\t%d\n", current->is_free? "FREE" : "USED", current->size, current->start_addr, current->is_free? -1: current->pid);
+        printf("%s\t%d\t\t%d\t%d\n", current->is_free? "FREE" : "USED", current->size, current->start_addr, current->is_free? -1: current->pid);
         if(current->is_free){
             free_mem += current->size;
         }
         current = current->next;
     }
-    printf("Total Free Memory: %d MB\n", free_mem);
+    printf("Total Free Memory: %d KB\n", free_mem);
     printf("------------------------------------\n");
 }
 
@@ -252,7 +261,7 @@ int translate_addr(int pid, int virtual_addr) {
 
 float calc_fragmentation() {
     int total_wasted = 0;
-    int blocks_checked = 0;
+    //int blocks_checked = 0;
     MemoryBlock *current = memory_list;
 
     while (current != NULL) {
@@ -262,7 +271,7 @@ float calc_fragmentation() {
             total_wasted += wasted;
         }
         current = current->next;
-        blocks_checked++;
+        //blocks_checked++;
     }
 
     printf("Total Internal Fragmentation: %d KB\n", total_wasted);
