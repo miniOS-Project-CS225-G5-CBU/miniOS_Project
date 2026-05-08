@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include <string.h>
+#include "menus.h"
 #include "deadlock.h"
 #include "file_log.h"
 #include "process.h"
@@ -111,6 +111,8 @@ void request_resources(int pid, int request[]) {
         char log_msg[100];
         sprintf(log_msg, "Resource request failed | PID: %d | Reason: Out of bounds", pid);
         log_event(log_msg);
+        usleep(1000000);
+        CLEAR_SCREEN();
         return;
     }
 
@@ -128,6 +130,8 @@ void request_resources(int pid, int request[]) {
         char log_msg[100];
         sprintf(log_msg, "Resource request failed | PID: %d | Reason: Process not found", pid);
         log_event(log_msg);
+        usleep(1000000);
+        CLEAR_SCREEN();
         return;
     }
 
@@ -165,6 +169,8 @@ void request_resources(int pid, int request[]) {
                     "Resource request failed | PID: %d | Reason: Exceeds max need for %s",
                     pid, resource_names[j]);
             log_event(log_msg);
+            usleep(1000000);
+            CLEAR_SCREEN();
             return;
         }
     }
@@ -178,6 +184,8 @@ void request_resources(int pid, int request[]) {
                     "Resource request failed | PID: %d | Reason: Not enough %s available",
                     pid, resource_names[j]);
             log_event(log_msg);
+            usleep(1000000);
+            CLEAR_SCREEN();
             return;
         }
     }
@@ -196,6 +204,8 @@ void request_resources(int pid, int request[]) {
                 pid, request[0], request[1], request[2]);
         log_event(log_msg);
         printf("Request granted. System is in a safe state.\n");
+        usleep(1000000);
+        CLEAR_SCREEN();
     } else {
         // roll back
         for (int j = 0; j < NUM_RESOURCES; j++) {
@@ -209,6 +219,8 @@ void request_resources(int pid, int request[]) {
         log_event(log_msg);
         printf("Request denied — granting this would cause a deadlock.\n");
         printf("Process PID %d must wait.\n", pid);
+        usleep(1000000);
+        CLEAR_SCREEN();
     }
 }
 // ============================================================

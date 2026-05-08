@@ -7,13 +7,13 @@
 
 #define MAX_FILES 50
 #define BLOCK_SIZE 512
-#define MAX_BLOCKS 128
-#define MAX_DISK_SPACE (MAX_BLOCKS * BLOCK_SIZE) //512 * 128 = 64KB
+#define MAX_DISK_BLOCKS 128
+#define MAX_DISK_SPACE (MAX_DISK_BLOCKS * BLOCK_SIZE) //512 * 128 = 64KB
 
 typedef struct{
     char name[64];
     uint8_t storage[MAX_DISK_SPACE];
-    uint32_t free_blocks[MAX_BLOCKS];
+    uint32_t free_blocks[MAX_DISK_BLOCKS];
     uint32_t used_blocks;
     int is_active;
     int size;

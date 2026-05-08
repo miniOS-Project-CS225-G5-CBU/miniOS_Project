@@ -13,5 +13,6 @@ void init_logger();
 void log_event(char* message);
 void view_log();
 void clear_log();
+void dbzSpinnerLoading();
 
 #endif

@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <limits.h>
 
+#define MAX_BLOCKS 20 // To be removed.
 #define MAX_RAM_SIZE (2*1024*1024) //2MB total ram
 #define KERNEL_RESERVED 0x80000 //First 512KB reserved for kernel
 #define DISK_START 0x180000 //Where the 64KB disk sits in ram
@@ -15,7 +16,7 @@
 
 extern uint8_t system_ram[MAX_RAM_SIZE];
 
-typedef enum {FIRST_FIT ,BEST_FIT, WORST_FIT} allocStrategies;
+typedef enum {FIRST_FIT, BEST_FIT} allocStrategies;
 
 typedef struct {
     int valid;
@@ -35,8 +36,13 @@ typedef struct MemoryBlock {
     int size;
     int pid; // -1 if free
     int is_free;
+    int allocated_size; // To track fragmentation
+    int block_id;
     struct MemoryBlock *next;
 } MemoryBlock;
+
+//Global memory pool
+extern MemoryBlock memory_pool[MAX_BLOCKS];
 
 void init_memory(); //DONE
 void init_page_table(int pid); //DONE To create the mapping for a specific process.
@@ -48,7 +54,6 @@ void set_algorithm(allocStrategies choice); // DONE Best Fit, Worst Fit and Firs
 int translate_addr(int pid, int virtual_addr); // DONE To simulate how the CPU would find the physical data in the 2 MB RAM pool.
 void display_memory_map(); //DONE
 
-void merge_blocks(); // DONE When free_memory() is called
 void free_memory(int pid); //DONE
 int alloc_memory(int pid, int size); // DONE Memory allocation
 

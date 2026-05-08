@@ -62,4 +62,6 @@ void view_log(){
 void clear_log(){
     init_logger();
     printf(GRN"Log file cleared successfully.\n"RST);
+    usleep(1000000);
+    CLEAR_SCREEN();
 }

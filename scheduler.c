@@ -15,7 +15,7 @@ void run_fcfs() {
     int n = 0;
 
     for (int i = 0; i < process_count; i++) {
-        if (process_table[i].state == NEW || process_table[i].state == READY) {
+        if (process_table[i].state == READY) {
             sorted_processes[n] = process_table[i];
             n++;
         }
@@ -23,6 +23,8 @@ void run_fcfs() {
     // Step 2 - Check if anything to schedule
     if (n==0) {
         printf("No processes available for scheduling.\n");
+        usleep(1000000);
+        CLEAR_SCREEN();
         return;
     }
 
@@ -105,100 +107,59 @@ void run_fcfs() {
     PAUSE_SCREEN();
 }
 
-// void print_gantt_chart(PCB sorted[], int n) {
-//     if (n == 0) return;
-
-//     printf("\n--- Gantt Chart ---\n");
-    
-//     int bar_positions[MAX_PROCESSES + 1];
-//     bar_positions[0] = 0;
-
-//     // Top border row (Process names)
-//     int current_col = 0;
-//     for (int i = 0; i < n; i++) {
-//         int width = sorted[i].burst_time;
-//         int len = strlen(sorted[i].name);
-//         if (width < len) width = len;
-
-//         printf("|");
-//         current_col++; // for '|'
-        
-//         int padding = width - len;
-//         int left_pad = padding / 2;
-//         int right_pad = padding - left_pad;
-        
-//         for (int j = 0; j < left_pad + 1; j++) { printf(" "); current_col++; }
-//         printf("%s", sorted[i].name); current_col += len;
-//         for (int j = 0; j < right_pad + 1; j++) { printf(" "); current_col++; }
-        
-//         bar_positions[i+1] = current_col;
-//     }
-//     printf("|\n");
-
-//     // Bottom time marker row
-//     int current_time = 0;
-//     printf("%d", current_time);
-//     int printed_cols = snprintf(NULL, 0, "%d", current_time);
-    
-//     for (int i = 0; i < n; i++) {
-//         current_time += sorted[i].burst_time;
-//         char time_str[20];
-//         sprintf(time_str, "%d", current_time);
-//         int time_len = strlen(time_str);
-        
-//         int target_col = bar_positions[i+1]; // Align left of the number to the '|'
-        
-//         while (printed_cols < target_col) {
-//             printf(" ");
-//             printed_cols++;
-//         }
-        
-//         printf("%s", time_str);
-//         printed_cols += time_len;
-//     }
-//     printf("\n\n");
-// }
-
 void print_gantt_chart(PCB sorted[], int n) {
+    if (n == 0) return;
     printf("\n==================== GANTT CHART ====================\n");
 
-    // calculate box widths first and store them
-    int widths[MAX_PROCESSES];
-    for (int i = 0; i < n; i++) {
-        widths[i] = sorted[i].burst_time * 2;
-        if (widths[i] < 12) widths[i] = 12;
-    }
+    const int BOX_WIDTH = 16; // Fixed width for each process box
 
-    // top row — name boxes
-    printf("|");
+    // 1. Top border
+    printf(" ");
     for (int i = 0; i < n; i++) {
-        printf(" %-*s|", widths[i], sorted[i].name);
+        for (int j = 0; j < BOX_WIDTH; j++) printf("-");
+        printf(" ");
     }
     printf("\n");
 
-    // bottom row — time markers
-    // each box total width = widths[i] + 2 (for the space and | character)
+    // 2. Process names (centered)
+    printf("|");
+    for (int i = 0; i < n; i++) {
+        int len = strlen(sorted[i].name);
+        int left_pad = (BOX_WIDTH - len) / 2;
+        int right_pad = BOX_WIDTH - len - left_pad;
+        
+        for (int j = 0; j < left_pad; j++) printf(" ");
+        printf("%s", sorted[i].name);
+        for (int j = 0; j < right_pad; j++) printf(" ");
+        printf("|");
+    }
+    printf("\n");
+
+    // 3. Bottom border
+    printf(" ");
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < BOX_WIDTH; j++) printf("-");
+        printf(" ");
+    }
+    printf("\n");
+
+    // 4. Time markers (aligned with box boundaries)
     int current_time = sorted[0].arrival_time;
     printf("%d", current_time);
 
     for (int i = 0; i < n; i++) {
+        char prev_time_str[20];
+        sprintf(prev_time_str, "%d", current_time);
+        int prev_len = strlen(prev_time_str);
+
         current_time += sorted[i].burst_time;
-
-        // total box width = width + 2 (space before name + pipe at end)
-        int box_total = widths[i] + 2;
-
-        // print the time number right-aligned to match the pipe boundary
-        char time_str[20];
-        sprintf(time_str, "%d", current_time);
-        int time_len = strlen(time_str);
-
-        // pad with spaces until we reach the pipe position
-        int spaces = box_total - time_len;
-        for (int s = 0; s < spaces; s++) printf(" ");
-        printf("%s", time_str);
+        
+        // The distance from the start of the previous time marker 
+        // to the start of the next one is BOX_WIDTH + 1 (for the pipe)
+        for (int j = 0; j < BOX_WIDTH + 1 - prev_len; j++) printf(" ");
+        printf("%d", current_time);
     }
-    printf("\n");
-    printf("=====================================================\n");
+    printf("\n=====================================================\n");
 }
 
 void display_metrics(PCB sorted[], int n){
@@ -252,7 +213,7 @@ void run_priority() {
     int num_processes = 0;
 
     for (int i = 0; i < process_count; i++) {
-        if (process_table[i].state == NEW || process_table[i].state == READY) {
+        if (process_table[i].state == READY) {
             sorted_processes[num_processes] = process_table[i];
             num_processes++;
         }
@@ -260,6 +221,8 @@ void run_priority() {
     // Step 2 - Check if anything to schedule
     if (num_processes==0) {
         printf("No processes available for scheduling.\n");
+        usleep(1000000);
+        CLEAR_SCREEN();
         return;
     }
 

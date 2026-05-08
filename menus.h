@@ -4,6 +4,7 @@
 #include <stdio.h>
 // #include "file_log.h"
 #include <stdlib.h>
+#include <unistd.h>
 
 #ifdef _WIN32
     #define CLEAR_SCREEN() system("cls")
@@ -73,7 +74,7 @@ static inline int main_menu(){
 
 static inline int process_management(){
     int mp_choice;
-    system("cls"); 
+    CLEAR_SCREEN(); 
     printf("--- Manage Processes ---\n");
     printf("1. Create Process\n");
     printf("2. Suspend Process\n");
@@ -106,20 +107,22 @@ static inline int cpu_scheduler_menu(){
 
 static inline int file_management_menu(){
     int fm_choice;
-    system("cls"); 
+    CLEAR_SCREEN(); 
     printf("--- File Management ---\n");
     printf("1. Create File\n");
     printf("2. Delete File\n");
     printf("3. List Files / Disk Status\n");
-    printf("4. Back to Main Menu");
-    fm_choice = validateInput(1, 4);
+    printf("4. View logs\n");
+    printf("5. Clear logs\n");
+    printf("0. Back to Main Menu");
+    fm_choice = validateInput(0, 5);
     
     return fm_choice;
 }
 
-static inline int file_log_menu(){
+/*static inline int file_log_menu(){
     int fl_choice;
-    system("cls"); 
+    CLEAR_SCREEN(); 
     printf("--- File Log ---\n");
     printf("1. View Log\n");
     printf("2. Clear Log\n");
@@ -128,11 +131,11 @@ static inline int file_log_menu(){
 
     return fl_choice;
 
-}
+}*/
 
 static inline int memory_management_menu(){
     int mm_choice;
-    system("cls"); 
+    CLEAR_SCREEN(); 
     printf("--- Memory Management ---\n");
     printf("1. Free Memory\n");
     printf("2. Display Memory Map\n");
@@ -146,7 +149,7 @@ static inline int memory_management_menu(){
 
 static inline int my_memory_management_menu(){
     int mm_choice;
-    system("cls"); 
+    CLEAR_SCREEN(); 
     printf("--- Memory Management ---\n");
     printf("1. Display Memory Map\n");
     printf("2. Allocate Memory\n");
@@ -159,7 +162,7 @@ static inline int my_memory_management_menu(){
 
 static inline int deadlock_handling_menu(){
     int dh_choice;
-    system("cls");
+    CLEAR_SCREEN();
     printf("--- Deadlock Handling ---\n");
     printf("1. Request Resources\n");
     printf("2. View Resource Table\n");

@@ -1,1 +1,15 @@
-gcc main_demo.c process_demo.c scheduler.c memory_demo.c file_log.c file_management.c deadlock.c -o os
+# Executables
+miniOS
+
+# Build artifacts
+build/
+*.o
+*.dSYM/
+
+# Logs
+*.log
+emergency.log
+
+# OS generated files
+.DS_Store
+Thumbs.db
