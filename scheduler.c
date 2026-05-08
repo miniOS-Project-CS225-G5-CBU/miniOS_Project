@@ -5,8 +5,11 @@
 #include "process.h"
 //#include <string.h>
 #include <unistd.h>
+#include "memory_demo.h"
+#include "deadlock.h"
 
 void run_fcfs() {
+    
     // Step 1 - Copy only "New" or "Ready" processes to a local array for scheduling
     PCB sorted_processes[MAX_PROCESSES];
     int n = 0;
@@ -37,6 +40,27 @@ void run_fcfs() {
     printf("\n--- Running FCFS Scheduling ---\n");
     int current_time = 0;
     for(int i = 0; i < n; i++){
+        // jump forward if cpu is idle before next process arrives
+        if(current_time < sorted_processes[i].arrival_time){
+            current_time = sorted_processes[i].arrival_time;
+        }
+
+        // Chech if allocated memroy
+        int has_memory = 0;
+        for (int k = 0; k < MAX_BLOCKS; k++){
+            if (memory_pool[k].assigned_pid == sorted_processes[k].pid && memory_pool[k].is_allocated == 1){
+                has_memory = 1;
+                break;
+            }
+        }
+        if(!has_memory){
+            printf("Process %s (PID %d) has no memory allocated - skipping.\n", sorted_processes[i].name, sorted_processes[i].pid);
+            char log_msg[100];
+            sprintf(log_msg, "Scheduling Skipped | PID: %d | Reason: No memory allocated", sorted_processes[i].pid);
+            log_event(log_msg);
+            continue;
+        }
+
         //Calculate timing
         sorted_processes[i].waiting_time = current_time - sorted_processes[i].arrival_time;
         if(sorted_processes[i].waiting_time < 0) sorted_processes[i].waiting_time = 0; // No negative waiting time
@@ -51,6 +75,10 @@ void run_fcfs() {
         current_time += sorted_processes[i].burst_time;
         //mark as terminated
         change_state(sorted_processes[i].pid, TERMINATED);
+        //free memory after execution
+        deallocate_memory(sorted_processes[i].pid);
+        // release any held resources after execution
+        release_resources(sorted_processes[i].pid);
 
         //Update the original process table with the new timing and state 
         for(int k = 0; k < process_count; k++){
@@ -250,6 +278,27 @@ void run_priority() {
     printf("\n--- Running Priority Scheduling ---\n");
     int current_time = 0;
     for(int i = 0; i < num_processes; i++){
+        // jump forward if cpu is idle before next process arrives
+        if(current_time < sorted_processes[i].arrival_time){
+            current_time = sorted_processes[i].arrival_time;
+        }
+
+        // Chech if allocated memroy
+        int has_memory = 0;
+        for (int k = 0; k < MAX_BLOCKS; k++){
+            if (memory_pool[k].assigned_pid == sorted_processes[k].pid && memory_pool[k].is_allocated == 1){
+                has_memory = 1;
+                break;
+            }
+        }
+        if(!has_memory){
+            printf("Process %s (PID %d) has no memory allocated - skipping.\n", sorted_processes[i].name, sorted_processes[i].pid);
+            char log_msg[100];
+            sprintf(log_msg, "Scheduling Skipped | PID: %d | Reason: No memory allocated", sorted_processes[i].pid);
+            log_event(log_msg);
+            continue;
+        }
+
         //Calculate timing
         sorted_processes[i].waiting_time = current_time - sorted_processes[i].arrival_time;
         if(sorted_processes[i].waiting_time < 0) sorted_processes[i].waiting_time = 0; // No negative waiting time
@@ -264,8 +313,12 @@ void run_priority() {
         current_time += sorted_processes[i].burst_time;
         //mark as terminated
         change_state(sorted_processes[i].pid, TERMINATED);
-
+        //free memory after execution
+        deallocate_memory(sorted_processes[i].pid);
+        // release any held resources after execution
+        release_resources(sorted_processes[i].pid);
         //Update the original process table with the new timing and state 
+        
         for(int k = 0; k < process_count; k++){
             if(process_table[k].pid == sorted_processes[i].pid){
                 process_table[k].waiting_time = sorted_processes[i].waiting_time;
@@ -289,4 +342,3 @@ void run_priority() {
     log_event("Priority scheduling completed."); 
     PAUSE_SCREEN();
 }
-

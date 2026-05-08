@@ -211,7 +211,39 @@ void request_resources(int pid, int request[]) {
         printf("Process PID %d must wait.\n", pid);
     }
 }
+// ============================================================
+// DISPLAY RESOURCE TABLE
+// ===========================================================
+void release_resources(int pid){
+    int proc_index = pid - 101;
+    if(proc_index < 0 || proc_index >= MAX_PROCESSES) return;
 
+    // check if this process is holding anything
+    int holding = 0;
+    for (int j = 0; j < NUM_RESOURCES; j++){
+        if (allocation[proc_index][j] > 0){
+            holding = 1;
+            break;
+        }
+    }
+    if(!holding) return; // process had no resources - nothing to release
+
+    // release all resources back to available
+    for(int j = 0; j < NUM_RESOURCES; j++){
+        available[j] += allocation[proc_index][j];
+        allocation[proc_index][j] = 0;
+        max_need[proc_index][j] = 0;
+    }
+    char log_msg[150];
+    sprintf(log_msg, "Resources Released | PID: %d | Vehicles: %d | Radios: %d | Medical Kits: %d returned to available",
+                    pid,
+                    allocation[proc_index][0],
+                    allocation[proc_index][1],
+                    allocation[proc_index][2]);
+    log_event(log_msg);
+
+    printf("Resources released from PID %d back to available pool.\n");
+}
 // ============================================================
 // DISPLAY RESOURCE TABLE
 // ============================================================
