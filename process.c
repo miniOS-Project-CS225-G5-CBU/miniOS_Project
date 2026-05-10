@@ -68,7 +68,7 @@ void create_process(){
 
     printf(GRN"\nTask %s created successfully with PID %d. \n"RST, new_process.name, new_process.pid);
     printf("\nTotal emergencies created: %d\n", process_count);
-    usleep(1000000);
+    usleep(1500000);
     CLEAR_SCREEN();
 }
 
@@ -134,11 +134,13 @@ void terminate_process(int pid) {
 
     if (target_index == -1) {
         printf(RED"Error: No process found with PID %d.\n"RST, pid);
+        usleep(1200000);
         return;
     }
 
     if (process_table[target_index].state == TERMINATED) {
         printf(RED"Process %d is already terminated.\n"RST, pid);
+        usleep(1200000);
         return;
     }
 
@@ -155,8 +157,6 @@ void terminate_process(int pid) {
 
     process_count--;
     printf(GRN"Success: Process %d has been terminated.\n"RST, pid);
-    usleep(1000000);
-    CLEAR_SCREEN();
 }
 
 void suspend_process(int pid) {
@@ -165,20 +165,22 @@ void suspend_process(int pid) {
         if (process_table[i].pid == pid) {
             if (process_table[i].state == WAITING) {
                 printf(RED"Process %d is already suspended.\n"RST, pid);
+                usleep(1200000);
                 return;
             }
             if (process_table[i].state == TERMINATED) {
                 printf(RED"Process %d is terminated and cannot be suspended.\n"RST, pid);
+                usleep(1200000);
                 return;
             }
             change_state(pid, WAITING);
             printf(GRN"Process %d suspended successfully.\n"RST, pid);
             usleep(1000000);
-            CLEAR_SCREEN();
             return;
         }
     }
     printf(RED"Error: Process %d not found.\n"RST, pid);
+    usleep(1000000);
 }
 
 void resume_process(int pid) {
@@ -187,14 +189,15 @@ void resume_process(int pid) {
         if (process_table[i].pid == pid) {
             if (process_table[i].state != WAITING) {
                 printf(RED"Error: Process %d is not suspended.\n"RST, pid);
+                usleep(1200000);
                 return;
             }
             change_state(pid, READY);
             printf(GRN"Process %d resumed successfully.\n"RST, pid);
             usleep(1000000);
-            CLEAR_SCREEN();
             return;
         }
     }
     printf(RED"Error: Process %d not found.\n"RST, pid);
+    usleep(1000000);
 }

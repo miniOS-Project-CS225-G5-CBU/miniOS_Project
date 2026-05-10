@@ -140,7 +140,7 @@ void free_memory(int pid){
             printf(GRN"Memory freed for PID %d (%d KB)\n"RST, pid, current->size);
             sprintf(log_msg, "Memory freed for PID %d (%d KB)", pid, current->size);
             log_event(log_msg);
-            usleep(1000000);
+            usleep(1200000);
             CLEAR_SCREEN();
             return;
         }
@@ -149,7 +149,7 @@ void free_memory(int pid){
     printf(RED"Failed to free memory: PID %d not found\n"RST, pid);
     sprintf(log_msg, "Failed to free memory: PID %d not found", pid);
     log_event(log_msg);
-    usleep(1000000);
+    usleep(1200000);
     CLEAR_SCREEN();
 }
 
