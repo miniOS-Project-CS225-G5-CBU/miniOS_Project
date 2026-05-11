@@ -26,7 +26,7 @@ int create_file(const char* name, int size) {
         printf(RED"Error: Disk space is full.\n"RST);
         snprintf(message, sizeof(message), "Error: Disk space is full");
         log_event(message);
-        usleep(1000000);
+        PAUSE_SCREEN();
         CLEAR_SCREEN();
         return -1;
     };
@@ -36,7 +36,7 @@ int create_file(const char* name, int size) {
             printf(RED"File creation failed: File already exists!"RST);
             snprintf(message, sizeof(message), "Error: File %s already exists", name);
             log_event(message);
-            usleep(1000000);
+            PAUSE_SCREEN();
             CLEAR_SCREEN();
             return -2;
         }
@@ -54,12 +54,12 @@ int create_file(const char* name, int size) {
             printf(GRN"File created: %s (%d KB)"RST, name, size);
             snprintf(message, sizeof(message), GRN "File created: %s (%d KB)"RST, name, size / 1024);
             log_event(message);
-            usleep(1000000);
+            PAUSE_SCREEN();
             CLEAR_SCREEN();
             return 0;
         }
     }
-    usleep(1000000);
+    PAUSE_SCREEN();
     CLEAR_SCREEN();
     return -3;
 }
@@ -102,14 +102,14 @@ int delete_file(const char *name){
             printf(GRN "File succesfully deleted: %s"RST, name);
             snprintf(message, sizeof(message), GRN "File succesfully deleted: %s"RST, name);
             log_event(message);  
-            usleep(1000000);
+            PAUSE_SCREEN();
             CLEAR_SCREEN();
             return 0;
         }
     }
     printf(RED "File deletion failed: File not fount"RST);
     log_event(message);
-    usleep(1000000);
+    PAUSE_SCREEN();
     CLEAR_SCREEN();
     return -1;
 }

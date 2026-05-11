@@ -46,15 +46,7 @@ void create_process(){
     new_process.arrival_time = arrival_counter;
     new_process.waiting_time = 0;
     new_process.turnaround_time = 0;
-
-    // Check if memory and other resources are allocated before making it READY
-    if (alloc_memory(new_process.pid, new_process.memory_required) != -1) {
-        init_page_table(new_process.pid);
-        new_process.state = READY;
-    } else {
-        printf(RED "Resource allocation failed for PID %d. Process marked as NEW.\n" RST, new_process.pid);
-        new_process.state = NEW;
-    }
+    new_process.state = NEW;
 
     process_table[process_count] = new_process;           
     process_count++;
@@ -68,7 +60,7 @@ void create_process(){
 
     printf(GRN"\nTask %s created successfully with PID %d. \n"RST, new_process.name, new_process.pid);
     printf("\nTotal emergencies created: %d\n", process_count);
-    usleep(1500000);
+    PAUSE_SCREEN();
     CLEAR_SCREEN();
 }
 
@@ -134,13 +126,13 @@ void terminate_process(int pid) {
 
     if (target_index == -1) {
         printf(RED"Error: No process found with PID %d.\n"RST, pid);
-        usleep(1200000);
+        PAUSE_SCREEN();
         return;
     }
 
     if (process_table[target_index].state == TERMINATED) {
         printf(RED"Process %d is already terminated.\n"RST, pid);
-        usleep(1200000);
+        PAUSE_SCREEN();
         return;
     }
 
@@ -165,22 +157,27 @@ void suspend_process(int pid) {
         if (process_table[i].pid == pid) {
             if (process_table[i].state == WAITING) {
                 printf(RED"Process %d is already suspended.\n"RST, pid);
-                usleep(1200000);
+                PAUSE_SCREEN();
                 return;
             }
             if (process_table[i].state == TERMINATED) {
-                printf(RED"Process %d is terminated and cannot be suspended.\n"RST, pid);
-                usleep(1200000);
+                printf(RED"Process %d is TERMINATED and cannot be suspended.\n"RST, pid);
+                PAUSE_SCREEN();
+                return;
+            }
+            if (process_table[i].state == NEW) {
+                printf(RED"Process %d not yet in READY queue(Memory Manager has not allocated memory).\n"RST, pid);
+                PAUSE_SCREEN();
                 return;
             }
             change_state(pid, WAITING);
             printf(GRN"Process %d suspended successfully.\n"RST, pid);
-            usleep(1000000);
+            PAUSE_SCREEN();
             return;
         }
     }
     printf(RED"Error: Process %d not found.\n"RST, pid);
-    usleep(1000000);
+    PAUSE_SCREEN();
 }
 
 void resume_process(int pid) {
@@ -189,15 +186,15 @@ void resume_process(int pid) {
         if (process_table[i].pid == pid) {
             if (process_table[i].state != WAITING) {
                 printf(RED"Error: Process %d is not suspended.\n"RST, pid);
-                usleep(1200000);
+                PAUSE_SCREEN();
                 return;
             }
             change_state(pid, READY);
             printf(GRN"Process %d resumed successfully.\n"RST, pid);
-            usleep(1000000);
+            PAUSE_SCREEN();
             return;
         }
     }
     printf(RED"Error: Process %d not found.\n"RST, pid);
-    usleep(1000000);
+    PAUSE_SCREEN();
 }

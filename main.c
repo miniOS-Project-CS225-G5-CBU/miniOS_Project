@@ -83,6 +83,16 @@ int main(){
                         if(scanf("%d", &pid_free) == 1){
                             clear_input_buffer();
                             free_memory(pid_free);
+                            
+                            // Return process to NEW state if it exists
+                            for(int i = 0; i < process_count; i++){
+                                if(process_table[i].pid == pid_free){
+                                    process_table[i].state = NEW;
+                                    printf(GRN"Process %d state returned to NEW.\n"RST, pid_free);
+                                    break;
+                                }
+                            }
+                            PAUSE_SCREEN();
                         }
                     } else if(memory_menu_choice == 2){
                         CLEAR_SCREEN();
@@ -93,10 +103,40 @@ int main(){
                         get_usage_stats();
                         PAUSE_SCREEN();
                     } else if(memory_menu_choice == 4){
-                        CLEAR_SCREEN();
-                        printf("Choose Allocation Strategy:\n1. First Fit\n2. Best Fit\n");
-                        int strategy = validateInput(1, 3);
-                        set_algorithm((allocStrategies)(strategy - 1));
+                        int pid_alloc;
+                        printf("Enter PID to allocate memory for: ");
+                        if(scanf("%d", &pid_alloc) == 1){
+                            clear_input_buffer();
+                            
+                            // Find the process
+                            int proc_idx = -1;
+                            for(int i = 0; i < process_count; i++){
+                                if(process_table[i].pid == pid_alloc){
+                                    proc_idx = i;
+                                    break;
+                                }
+                            }
+                            
+                            if(proc_idx == -1){
+                                printf(RED"Process with PID %d not found.\n"RST, pid_alloc);
+                            } else if(process_table[proc_idx].state != NEW){
+                                printf(RED"Process %d is not in NEW state. Current state: %s\n"RST, pid_alloc, state_to_string(process_table[proc_idx].state));
+                            } else {
+                                // Choose strategy then allocate
+                                printf("\nChoose Strategy for this allocation:\n1. First Fit\n2. Best Fit\n");
+                                int strat = validateInput(1, 2);
+                                set_algorithm((allocStrategies)(strat - 1));
+                                
+                                if(alloc_memory(pid_alloc, process_table[proc_idx].memory_required) != -1){
+                                    init_page_table(pid_alloc);
+                                    process_table[proc_idx].state = READY;
+                                    printf(GRN"Process %d is now READY.\n"RST, pid_alloc);
+                                } else {
+                                    printf(RED"Allocation failed. Process %d remains in NEW state.\n"RST, pid_alloc);
+                                }
+                            }
+                            PAUSE_SCREEN();
+                        }
                     } else if(memory_menu_choice == 5){
                         break; // Return to Main Menu
                     }
@@ -118,7 +158,7 @@ int main(){
                             }
                             if (proc_index == -1){ 
                                 printf("PID %d not found.\n", d_pid); 
-                                usleep(1000000);
+                                PAUSE_SCREEN();
                                 CLEAR_SCREEN();
                                 break; 
                             }

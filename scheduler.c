@@ -5,6 +5,7 @@
 #include "process.h"
 //#include <string.h>
 #include <unistd.h>
+#include "memory.h"
 
 void run_fcfs() {
     // Step 1 - Copy only "New" or "Ready" processes to a local array for scheduling
@@ -20,7 +21,7 @@ void run_fcfs() {
     // Step 2 - Check if anything to schedule
     if (n==0) {
         printf("No processes available for scheduling.\n");
-        usleep(1000000);
+        PAUSE_SCREEN();
         CLEAR_SCREEN();
         return;
     }
@@ -53,6 +54,7 @@ void run_fcfs() {
         current_time += sorted_processes[i].burst_time;
         //mark as terminated
         change_state(sorted_processes[i].pid, TERMINATED);
+        free_memory_silent(sorted_processes[i].pid);
 
         //Update the original process table with the new timing and state 
         for(int k = 0; k < process_count; k++){
@@ -60,6 +62,12 @@ void run_fcfs() {
                 process_table[k].waiting_time = sorted_processes[i].waiting_time;
                 process_table[k].turnaround_time = sorted_processes[i].turnaround_time;
                 process_table[k].state = sorted_processes[i].state;
+                
+                // Remove the process from the table (shift subsequent processes)
+                for (int j = k; j < process_count - 1; j++) {
+                    process_table[j] = process_table[j + 1];
+                }
+                process_count--;
                 break;
             }
         }
@@ -193,7 +201,7 @@ void run_priority() {
     // Step 2 - Check if anything to schedule
     if (num_processes==0) {
         printf("No processes available for scheduling.\n");
-        usleep(1000000);
+        PAUSE_SCREEN();
         CLEAR_SCREEN();
         return;
     }
@@ -227,13 +235,20 @@ void run_priority() {
         current_time += sorted_processes[i].burst_time;
         //mark as terminated
         change_state(sorted_processes[i].pid, TERMINATED);
+        free_memory_silent(sorted_processes[i].pid);
 
         //Update the original process table with the new timing and state 
         for(int k = 0; k < process_count; k++){
             if(process_table[k].pid == sorted_processes[i].pid){
                 process_table[k].waiting_time = sorted_processes[i].waiting_time;
                 process_table[k].turnaround_time = sorted_processes[i].turnaround_time;
-                // strcpy(process_table[k].state, sorted_processes[i].state); 
+                // process_table[k].state = sorted_processes[i].state;
+
+                // Remove the process from the table (shift subsequent processes)
+                for (int j = k; j < process_count - 1; j++) {
+                    process_table[j] = process_table[j + 1];
+                }
+                process_count--;
                 break;
             }
         }

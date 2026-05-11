@@ -60,7 +60,7 @@ static inline int main_menu(){
   
     printf("--- Emergency Response Centre Main Menu ---\n");
     printf("1. Process Management \n");
-    printf("2. CPU Scheduler \n");
+    printf("2. RUN CPU Scheduler \n");
     printf("3. Memory Management \n");
     printf("4. Deadlock Handling \n");
     printf("5. File Management \n");
@@ -122,7 +122,7 @@ static inline int memory_management_menu(){
     printf("1. Free Memory\n");
     printf("2. Display Memory Map\n");
     printf("3. Display Usage Statistics\n");
-    printf("4. Set Allocation Strategy\n");
+    printf("4. Allocate Memory to Process\n");
     printf("5. Back to Main Menu");
     mm_choice = validateInput(1, 5);
     

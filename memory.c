@@ -85,7 +85,7 @@ void set_algorithm(allocStrategies choice){
         sprintf(log_msg, "Memory allocation strategy set to Best Fit");
     }
     log_event(log_msg);
-    usleep(1000000);
+    PAUSE_SCREEN();
     CLEAR_SCREEN();
 }
 
@@ -129,7 +129,7 @@ void init_memory() {
     }
 }
 
-void free_memory(int pid){
+void free_memory_internal(int pid, int silent) {
     MemoryBlock *current = memory_list;
     char log_msg[128];
 
@@ -140,8 +140,23 @@ void free_memory(int pid){
             printf(GRN"Memory freed for PID %d (%d KB)\n"RST, pid, current->size);
             sprintf(log_msg, "Memory freed for PID %d (%d KB)", pid, current->size);
             log_event(log_msg);
-            usleep(1200000);
-            CLEAR_SCREEN();
+
+            // Clear page table for this PID
+            for (int i = 0; i < MAX_PROCESSES; i++) {
+                if (page_tables[i].pid == pid) {
+                    page_tables[i].pid = -1;
+                    for (int j = 0; j < MAX_PAGES; j++) {
+                        page_tables[i].pages[j].valid = 0;
+                        page_tables[i].pages[j].frame_number = -1;
+                    }
+                    break;
+                }
+            }
+
+            if (!silent) {
+                PAUSE_SCREEN();
+                CLEAR_SCREEN();
+            }
             return;
         }
         current = current->next;
@@ -149,8 +164,18 @@ void free_memory(int pid){
     printf(RED"Failed to free memory: PID %d not found\n"RST, pid);
     sprintf(log_msg, "Failed to free memory: PID %d not found", pid);
     log_event(log_msg);
-    usleep(1200000);
-    CLEAR_SCREEN();
+    if (!silent) {
+        PAUSE_SCREEN();
+        CLEAR_SCREEN();
+    }
+}
+
+void free_memory(int pid) {
+    free_memory_internal(pid, 0);
+}
+
+void free_memory_silent(int pid) {
+    free_memory_internal(pid, 1);
 }
 
 void display_memory_map(){
@@ -302,10 +327,10 @@ void get_usage_stats() {
     float frag_percent = (total_capacity_used > 0) ? ((float)internal_frag / total_capacity_used) * 100 : 0;
 
     printf("\n--- Memory Usage Statistics ---\n");
-    printf("Total RAM:   %d KB\n", MAX_RAM_SIZE);
-    printf("Actual Used: %d KB (Process payloads)\n", total_actual_used);
-    printf("Wasted:      %d KB (Internal Fragmentation)\n", internal_frag);
-    printf("Free Space:  %d KB (Unallocated blocks)\n", total_free);
+    printf("Total RAM:   %d MB\n", ((MAX_RAM_SIZE/1024)/1024));
+    printf("Actual Used: %.2f MB (Process payloads)\n", (float)total_actual_used/1024);
+    printf("Wasted:      %.2f MB (Internal Fragmentation)\n", (float)internal_frag/1024);
+    printf("Free Space:  %.2f MB (Unallocated blocks)\n", (float)total_free/1024);
     printf("Active Processes: %d\n", num_processes);
     printf("Fragmentation Rate: %.2f%%\n", frag_percent);
     printf("-------------------------------\n");
