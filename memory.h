@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <limits.h>
+#include "process.h"
 
 #define MAX_BLOCKS 20 // To be removed.
 #define MAX_RAM_SIZE (2*1024*1024) //2MB total ram
@@ -12,7 +13,7 @@
 #define DISK_START 0x180000 //Where the 64KB disk sits in ram
 #define PAGE_SIZE 4096 // 4KB pages
 #define MAX_PAGES (MAX_RAM_SIZE / PAGE_SIZE)
-#define MAX_PROCESSES 10
+// #define MAX_PROCESSES 10
 
 extern uint8_t system_ram[MAX_RAM_SIZE];
 
@@ -42,7 +43,8 @@ typedef struct MemoryBlock {
 } MemoryBlock;
 
 //Global memory pool
-extern MemoryBlock memory_pool[MAX_BLOCKS];
+// extern MemoryBlock memory_pool[MAX_BLOCKS];
+extern MemoryBlock *memory_list;
 
 void init_memory(); //DONE
 void init_page_table(int pid); //DONE To create the mapping for a specific process.

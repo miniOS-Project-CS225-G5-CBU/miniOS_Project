@@ -5,7 +5,7 @@
 #include "process.h"
 //#include <string.h>
 #include <unistd.h>
-#include "memory_demo.h"
+#include "memory.h"
 #include "deadlock.h"
 
 void run_fcfs() {
@@ -48,20 +48,21 @@ void run_fcfs() {
         }
 
         // Chech if allocated memroy
-        int has_memory = 0;
-        for (int k = 0; k < MAX_BLOCKS; k++){
-            if (memory_pool[k].assigned_pid == sorted_processes[k].pid && memory_pool[k].is_allocated == 1){
-                has_memory = 1;
-                break;
-            }
-        }
-        if(!has_memory){
-            printf("Process %s (PID %d) has no memory allocated - skipping.\n", sorted_processes[i].name, sorted_processes[i].pid);
-            char log_msg[100];
-            sprintf(log_msg, "Scheduling Skipped | PID: %d | Reason: No memory allocated", sorted_processes[i].pid);
-            log_event(log_msg);
-            continue;
-        }
+        // int has_memory = 0;
+        // MemoryBlock *cur = memory_list;
+        // while(cur != NULL){
+        //     if(!cur->is_free && cur->pid == sorted_processes[i].pid){
+        //         has_memory = 1;
+        //         break;
+        //     }
+        // }
+        // if(!has_memory){
+        //     printf("Process %s (PID %d) has no memory allocated - skipping.\n", sorted_processes[i].name, sorted_processes[i].pid);
+        //     char log_msg[100];
+        //     sprintf(log_msg, "Scheduling Skipped | PID: %d | Reason: No memory allocated", sorted_processes[i].pid);
+        //     log_event(log_msg);
+        //     continue;
+        // }
 
         //Calculate timing
         sorted_processes[i].waiting_time = current_time - sorted_processes[i].arrival_time;
@@ -77,8 +78,8 @@ void run_fcfs() {
         current_time += sorted_processes[i].burst_time;
         //mark as terminated
         change_state(sorted_processes[i].pid, TERMINATED);
-        //free memory after execution
-        deallocate_memory(sorted_processes[i].pid);
+        // free memory after execution
+        free_memory(sorted_processes[i].pid);
         // release any held resources after execution
         release_resources(sorted_processes[i].pid);
 
@@ -248,12 +249,14 @@ void run_priority() {
 
         // Chech if allocated memroy
         int has_memory = 0;
-        for (int k = 0; k < MAX_BLOCKS; k++){
-            if (memory_pool[k].assigned_pid == sorted_processes[k].pid && memory_pool[k].is_allocated == 1){
+        MemoryBlock *cur = memory_list;
+        while(cur != NULL){
+            if(!cur->is_free && cur->pid == sorted_processes[i].pid){
                 has_memory = 1;
                 break;
             }
         }
+        
         if(!has_memory){
             printf("Process %s (PID %d) has no memory allocated - skipping.\n", sorted_processes[i].name, sorted_processes[i].pid);
             char log_msg[100];
@@ -277,7 +280,7 @@ void run_priority() {
         //mark as terminated
         change_state(sorted_processes[i].pid, TERMINATED);
         //free memory after execution
-        deallocate_memory(sorted_processes[i].pid);
+        free_memory(sorted_processes[i].pid);
         // release any held resources after execution
         release_resources(sorted_processes[i].pid);
         //Update the original process table with the new timing and state 
@@ -303,5 +306,5 @@ void run_priority() {
     display_scheduling_table(sorted_processes, num_processes);
     display_metrics(sorted_processes, num_processes);
     log_event("Priority scheduling completed."); 
-    PAUSE_SCREEN();
+    // PAUSE_SCREEN();
 }

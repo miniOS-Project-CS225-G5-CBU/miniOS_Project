@@ -3,6 +3,7 @@
 #include "menus.h"
 #include "memory.h"
 #include <string.h>
+#include "deadlock.h"
 
 PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
 int process_count = 0; // Tracks the number of processes in the system
@@ -33,15 +34,15 @@ void create_process(){
     total_created_processes++;
 
     printf("Choose an Emergency task:\n");
-    printf("1. AMBULANCE \n2. POLICE UNIT \n3. FIRE BRIGED");
+    printf("1. AMBULANCE \n2. POLICE UNIT \n3. FIRE BRIGADE\n");
     int name_choice = validateInput(1, 3);
     if(name_choice == 1) strcpy(new_process.name, "AMBULANCE");
     else if(name_choice == 2) strcpy(new_process.name, "POLICE UNIT");
-    else if(name_choice == 3) strcpy (new_process.name, "FIRE BRIGED");
+    else if(name_choice == 3) strcpy (new_process.name, "FIRE BRIGADE");
     
     new_process.priority = getPositiveInt(1, 3, "Enter Priority level [1 = Highest, 3 = Lowest]: ");
-    new_process.burst_time = getPositiveInt(1, 10000, "Enter response time (ms): ");
-    new_process.memory_required = getPositiveInt(1, 1000, "Enter required memory(KB): ");
+    new_process.burst_time = getPositiveInt(1, 100, "Enter response time (ms): ");
+    new_process.memory_required = getPositiveInt(1, 2046, "Enter required memory(KB): ");
     
     new_process.arrival_time = arrival_counter;
     new_process.waiting_time = 0;
@@ -78,7 +79,7 @@ void display_process_table(){
         return;
     }
 
-    printf("\n====================== PROCESS TABLE =========================\n");
+    printf("\n======================== PROCESS TABLE ===========================\n");
     printf("%-5s %-15s %-10s %-8s %-12s %-10s\n",
            "PID",
            "Name",
@@ -86,7 +87,7 @@ void display_process_table(){
            "Burst",
            "Memory(KB)",
            "State");
-    printf("--------------------------------------------------------------\n");
+    printf("-------------------------------------------------------------------\n");
 
     for (int i = 0; i < process_count; i++){
         printf("%-5d %-15s %-10d %-8d %-12d %-10s\n",
@@ -96,7 +97,7 @@ void display_process_table(){
             process_table[i].burst_time,
             process_table[i].memory_required,
            state_to_string(process_table[i].state));
-        printf("==============================================================\n");
+        printf("==================================================================\n");
     }
     printf("Total processes: %d / %d\n", process_count, MAX_PROCESSES);
 }
@@ -144,6 +145,7 @@ void terminate_process(int pid) {
 
     change_state(pid, TERMINATED);
     free_memory(pid);
+    release_resources(pid);
 
     char log_msg[100];
     sprintf(log_msg, "Process PID %d terminated | Memory freed: %d KB", pid, memory_to_free);
@@ -165,10 +167,16 @@ void suspend_process(int pid) {
         if (process_table[i].pid == pid) {
             if (process_table[i].state == WAITING) {
                 printf(RED"Process %d is already suspended.\n"RST, pid);
+                char log_msg[100];
+                sprintf(log_msg, "Suspension Failed | PID: %d | Reason: Already suspended", pid);
+                log_event(log_msg);
                 return;
             }
             if (process_table[i].state == TERMINATED) {
                 printf(RED"Process %d is terminated and cannot be suspended.\n"RST, pid);
+                char log_msg[100];
+                sprintf(log_msg, "Suspension Failed | PID: %d | Reason: Process terminated", pid);
+                log_event(log_msg);
                 return;
             }
             change_state(pid, WAITING);

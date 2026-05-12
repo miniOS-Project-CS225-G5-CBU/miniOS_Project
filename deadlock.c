@@ -254,7 +254,7 @@ void release_resources(int pid){
                     allocation[proc_index][2]);
     log_event(log_msg);
 
-    printf("Resources released from PID %d back to available pool.\n");
+    printf("Resources released from PID %d back to available pool.\n", pid);
 }
 // ============================================================
 // DISPLAY RESOURCE TABLE

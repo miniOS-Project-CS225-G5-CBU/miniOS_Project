@@ -8,13 +8,14 @@
 #include "file_log.h"
 #include "memory.h"
 
+// gcc main.c process.c memory.c deadlock.c file_log.c file_management.c scheduler.c -o os
 int main(){
     int pid;
     int choice;
     init_logger();
     init_memory();
     init_paging();
-    //init_resources();
+    init_resources();
     init_file_management();
     
     while(1){

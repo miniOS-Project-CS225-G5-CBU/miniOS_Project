@@ -172,6 +172,7 @@ static inline int deadlock_handling_menu(){
     return dh_choice;
 }
 
+// This needs to be deleted, since no longer implemented
 static inline int go_back_menu(){
     int go_back_choice;
     printf("\nPress 1 to go to previous menu, 0 to go to Main Menu ");
