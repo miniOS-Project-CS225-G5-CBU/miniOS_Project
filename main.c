@@ -1,25 +1,27 @@
 // #include "process.h"
 #include <stdio.h>
-#include "menus.h"
-#include "deadlock.h"
-#include "file_management.h"
-#include "scheduler.h"
-#include "process.h"
-#include "file_log.h"
-#include "memory.h"
+#include "menus.h"             // Menu display and input validation
+#include "deadlock.h"          // Deadlock detection (Banker's Algorithm)
+#include "file_management.h"   // Simulated File System
+#include "scheduler.h"         // CPU Scheduling Algorithms
+#include "process.h"           // PCB and Process control
+#include "file_log.h"          // Event logging system
+#include "memory.h"            // Memory allocation and paging
 
-// gcc main.c process.c memory.c deadlock.c file_log.c file_management.c scheduler.c -o os
 int main(){
-    int pid;
-    int choice;
-    init_logger();
-    init_memory();
-    init_paging();
-    init_resources();
-    init_file_management();
-    
+    int pid;    // Temporary storage for Process ID input
+    int choice; // Main menu selection
+
+    // --- System Initialization Phase ---
+    init_logger();           // Set up the log file (emergency.log)
+    init_memory();           // Partition memory and set up linked list
+    init_paging();           // Clear all page tables
+    //init_resources();      // Optional: Pre-allocate resources for deadlock module
+    init_file_management();  // Reset simulated disk space
+
+    // Main Control Loop - keeps the system running until the user selects "Exit"
     while(1){
-        choice = main_menu();
+        choice = main_menu(); // Display main menu and get validated input
 
         switch(choice){
             case 1: { // Process Management
@@ -32,7 +34,7 @@ int main(){
                     else if(process_menu_choice == 2){
                         printf("Enter PID to suspend: ");
                         if(scanf("%d", &pid) == 1){
-                            clear_input_buffer();
+                            clear_input_buffer(); // Clear any trailing newline chars
                             suspend_process(pid);  
                         }
                     }else if(process_menu_choice == 3){
@@ -50,9 +52,9 @@ int main(){
                     }else if(process_menu_choice == 5){
                         CLEAR_SCREEN();
                         display_process_table();           
-                        PAUSE_SCREEN();
+                        PAUSE_SCREEN(); // Keep the table on screen until Enter is pressed
                     }else if(process_menu_choice == 6){
-                        break; // Exit to Main Menu
+                        break; // Return to Main Menu
                     }
                 }
                 break;
@@ -60,14 +62,14 @@ int main(){
             case 2: { // CPU Scheduler
                 while(1){
                     int cpu_scheduling_choice = cpu_scheduler_menu();
-                    if(cpu_scheduling_choice == 1){
+                    if(cpu_scheduling_choice == 1){ // FCFS
                         run_fcfs();
                         PAUSE_SCREEN();
-                    }else if(cpu_scheduling_choice == 2){
+                    }else if(cpu_scheduling_choice == 2){ // Priority
                         run_priority();
                         PAUSE_SCREEN();
                     }else if(cpu_scheduling_choice == 3){
-                        break; // Exit to Main Menu
+                        break; // Return to Main Menu
                     }
                 }
                 break;
@@ -75,12 +77,22 @@ int main(){
             case 3: { // Memory Management
                 while(1){
                     int memory_menu_choice = memory_management_menu();
-                    if(memory_menu_choice == 1){
+                    if(memory_menu_choice == 1){ // Deallocate
                         int pid_free;
                         printf("Enter PID to free memory: ");
                         if(scanf("%d", &pid_free) == 1){
                             clear_input_buffer();
                             free_memory(pid_free);
+                            
+                            // Return process to NEW state if it exists
+                            for(int i = 0; i < process_count; i++){
+                                if(process_table[i].pid == pid_free){
+                                    process_table[i].state = NEW;
+                                    printf(GRN"Process %d state returned to NEW.\n"RST, pid_free);
+                                    break;
+                                }
+                            }
+                            PAUSE_SCREEN();
                         }
                     } else if(memory_menu_choice == 2){
                         CLEAR_SCREEN();
@@ -91,12 +103,42 @@ int main(){
                         get_usage_stats();
                         PAUSE_SCREEN();
                     } else if(memory_menu_choice == 4){
-                        CLEAR_SCREEN();
-                        printf("Choose Allocation Strategy:\n1. First Fit\n2. Best Fit\n");
-                        int strategy = validateInput(1, 3);
-                        set_algorithm((allocStrategies)(strategy - 1));
+                        int pid_alloc;
+                        printf("Enter PID to allocate memory for: ");
+                        if(scanf("%d", &pid_alloc) == 1){
+                            clear_input_buffer();
+                            
+                            // Find the process
+                            int proc_idx = -1;
+                            for(int i = 0; i < process_count; i++){
+                                if(process_table[i].pid == pid_alloc){
+                                    proc_idx = i;
+                                    break;
+                                }
+                            }
+                            
+                            if(proc_idx == -1){
+                                printf(RED"Process with PID %d not found.\n"RST, pid_alloc);
+                            } else if(process_table[proc_idx].state != NEW){
+                                printf(RED"Process %d is not in NEW state. Current state: %s\n"RST, pid_alloc, state_to_string(process_table[proc_idx].state));
+                            } else {
+                                // Choose strategy then allocate
+                                printf("\nChoose Strategy for this allocation:\n1. First Fit\n2. Best Fit\n");
+                                int strat = validateInput(1, 2);
+                                set_algorithm((allocStrategies)(strat - 1));
+                                
+                                if(alloc_memory(pid_alloc, process_table[proc_idx].memory_required) != -1){
+                                    init_page_table(pid_alloc);
+                                    process_table[proc_idx].state = READY;
+                                    printf(GRN"Process %d is now READY.\n"RST, pid_alloc);
+                                } else {
+                                    printf(RED"Allocation failed. Process %d remains in NEW state.\n"RST, pid_alloc);
+                                }
+                            }
+                            PAUSE_SCREEN();
+                        }
                     } else if(memory_menu_choice == 5){
-                        break; // Exit to Main Menu
+                        break; // Return to Main Menu
                     }
                 }
                 break;
@@ -104,24 +146,24 @@ int main(){
             case 4: { // Deadlock Handling
                 while(1){
                     int deadlock_choice = deadlock_handling_menu();
-                    if(deadlock_choice == 1){
+                    if(deadlock_choice == 1){ // Request
                         printf("Enter PID requesting resources: ");
                         int d_pid; 
                         if (scanf("%d", &d_pid) == 1) {
                             
-                            // find process index
+                            // 1. Find process in table
                             int proc_index = -1;
                             for(int i = 0; i < process_count; i++){
                                 if (process_table[i].pid == d_pid){ proc_index = i; break;}
                             }
                             if (proc_index == -1){ 
                                 printf("PID %d not found.\n", d_pid); 
-                                usleep(1000000);
+                                PAUSE_SCREEN();
                                 CLEAR_SCREEN();
                                 break; 
                             }
 
-                            // set max need if not already set
+                            // 2. Initialize max need if needed
                             int max_set = 0;
                             for(int j = 0; j < NUM_RESOURCES; j++){
                                 if (max_need[proc_index][j] > 0){ max_set = 1; break;}
@@ -134,7 +176,7 @@ int main(){
                                 }
                             }
 
-                            // now get the actual request
+                            // 3. Process the actual resource request
                             int request[NUM_RESOURCES];
                             printf("Enter units to request:\n");
                             for(int j = 0; j < NUM_RESOURCES; j++){
@@ -149,7 +191,7 @@ int main(){
                         display_resource_table();
                         PAUSE_SCREEN();
                     }else if(deadlock_choice == 3){
-                        break; // Exit to Main Menu
+                        break; // Return to Main Menu
                     }
                 }
                 break;
@@ -157,7 +199,7 @@ int main(){
             case 5: { // File Management / Logs
                 while(1){
                     int file_log_choice = file_management_menu();
-                    if(file_log_choice == 1){
+                    if(file_log_choice == 1){ // Create File
                         char file_name[64];
                         int size = 0;
                         printf("Enter file name: ");
@@ -165,28 +207,28 @@ int main(){
                         printf("Enter file size KB: ");
                         scanf("%d", &size);
                         create_file(file_name, size);
-                    }else if(file_log_choice == 2){
+                    }else if(file_log_choice == 2){ // Delete File
                         char file_name[64];
                         printf("Enter file name to delete: ");
                         scanf("%s", file_name);
                         delete_file(file_name);
-                    }else if(file_log_choice == 3){
+                    }else if(file_log_choice == 3){ // List
                         view_files();
                         get_disk_usage();
                         PAUSE_SCREEN();
-                    }else if(file_log_choice == 4){
+                    }else if(file_log_choice == 4){ // View Logs
                         view_log();
                         PAUSE_SCREEN();
-                    }else if(file_log_choice == 5){
+                    }else if(file_log_choice == 5){ // Clear Logs
                         clear_log();
                     }else if(file_log_choice == 0){
-                        break; // Exit to Main Menu
+                        break; // Return to Main Menu
                     }
                 }
                 break;
             }
-            case 6: { // Exit
-                dbzSpinnerLoading();
+            case 6: { // --- Exit Sequence ---
+                dbzSpinnerLoading(); // Display "Shutting down" animation and exit
                 return 0;
             }
             default: 

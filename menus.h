@@ -2,7 +2,7 @@
 #define MENUS_H
 
 #include <stdio.h>
-// #include "file_log.h"
+#include "file_log.h"
 #include <stdlib.h>
 #include <unistd.h>
 
@@ -12,7 +12,7 @@
 #else
     // Native Unix/ANSI standard
     #define CLEAR_SCREEN() printf("\033[H\033[2J")
-    #define PAUSE_SCREEN() do { printf("\nPress Enter to continue..."); clear_input_buffer(); getchar(); } while(0)
+    #define PAUSE_SCREEN() do { printf("\nPress Enter to continue..."); clear_input_buffer(); /*getchar()*/; } while(0)
 #endif
 
 static inline void clear_input_buffer() {
@@ -60,7 +60,7 @@ static inline int main_menu(){
   
     printf("--- Emergency Response Centre Main Menu ---\n");
     printf("1. Process Management \n");
-    printf("2. CPU Scheduler \n");
+    printf("2. RUN CPU Scheduler \n");
     printf("3. Memory Management \n");
     printf("4. Deadlock Handling \n");
     printf("5. File Management \n");
@@ -82,11 +82,6 @@ static inline int process_management(){
     printf("4. Terminate Process\n");
     printf("5. View Process Table\n");
     printf("6. Back to Main Menu");
-    // printf("Enter choice: ");
-    // if (scanf("%d", &mp_choice) != 1) {
-    //     clear_input_buffer();
-    //     continue;
-    // }
     mp_choice = validateInput(1, 6); //Validate Function
 
     return mp_choice;
@@ -120,19 +115,6 @@ static inline int file_management_menu(){
     return fm_choice;
 }
 
-/*static inline int file_log_menu(){
-    int fl_choice;
-    CLEAR_SCREEN(); 
-    printf("--- File Log ---\n");
-    printf("1. View Log\n");
-    printf("2. Clear Log\n");
-    printf("3. Back to Main Menu");
-    fl_choice = validateInput(1, 3);
-
-    return fl_choice;
-
-}*/
-
 static inline int memory_management_menu(){
     int mm_choice;
     CLEAR_SCREEN(); 
@@ -140,7 +122,7 @@ static inline int memory_management_menu(){
     printf("1. Free Memory\n");
     printf("2. Display Memory Map\n");
     printf("3. Display Usage Statistics\n");
-    printf("4. Set Allocation Strategy\n");
+    printf("4. Allocate Memory to Process\n");
     printf("5. Back to Main Menu");
     mm_choice = validateInput(1, 5);
     

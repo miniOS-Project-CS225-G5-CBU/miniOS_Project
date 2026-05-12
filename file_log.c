@@ -29,7 +29,7 @@ void log_event(char* message){
     rawtime = time(NULL);
     timeinfo = localtime(&rawtime);
 
-    fprintf(file, "[%02d:%02d:%02d] %s\n", timeinfo->tm_hour, timeinfo->tm_min, timeinfo->tm_sec, message);
+    fprintf(file, "[%02d/%02d/%04d - %02d:%02d:%02d] %s\n", timeinfo->tm_mday, timeinfo->tm_mon + 1, timeinfo->tm_year + 1900, timeinfo->tm_hour, timeinfo->tm_min, timeinfo->tm_sec, message);
     fclose(file);
 }
 
@@ -62,6 +62,6 @@ void view_log(){
 void clear_log(){
     init_logger();
     printf(GRN"Log file cleared successfully.\n"RST);
-    usleep(1000000);
+    PAUSE_SCREEN();
     CLEAR_SCREEN();
 }

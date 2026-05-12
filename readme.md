@@ -56,15 +56,16 @@ mini_os/
 ### Requirements
 - GCC compiler
 - Linux or UNIX-based system (Ubuntu recommended)
+- Make
 
 ### Compile
 ```bash
-gcc main.c process.c scheduler.c memory.c deadlock.c file_log.c -o mini_os
+make
 ```
 
 ### Run
 ```bash
-./mini_os
+./miniOS
 ```
 
 ---
@@ -72,21 +73,14 @@ gcc main.c process.c scheduler.c memory.c deadlock.c file_log.c -o mini_os
 ## 🖥️ Main Menu
 
 ```
-========================================
-     MINI OS - Smart Emergency Center   
-========================================
-  1. Create Emergency Task
-  2. View Process Table
-  3. Run CPU Scheduler
-  4. View Memory Map
-  5. Suspend a process
-  6. Resume a process
-  5. Terminate a Process
-  6. View Resource Allocation (Deadlock)
-  7. View System Log
-  8. Clear System Log
-  0. Exit
-========================================
+--- Emergency Response Centre Main Menu ---
+1. Process Management 
+2. CPU Scheduler 
+3. Memory Management 
+4. Deadlock Handling 
+5. File Management 
+6. Exit 
+Enter choice:
 ```
 
 ---
@@ -140,20 +134,76 @@ All system events are logged automatically to `emergency.log` with timestamps. E
 ## 📊 Sample Scheduling Output (FCFS)
 
 ```
---- FCFS Scheduling ---
-Gantt Chart:
-| AMBULANCE_1 | FIRE_1 | POLICE_1 | FIRE_2 |
-0             5        9          14        18
+--- Running FCFS Scheduling ---
+Process 101 changed to state Running
+Executing AMBULANCE for 21 ms..
+Process 101 changed to state Terminated
+Process 102 changed to state Running
+Executing FIRE BRIGED for 12 ms..
+Process 102 changed to state Terminated
+Process 103 changed to state Running
+Executing FIRE BRIGED for 1 ms..
+Process 103 changed to state Terminated
+Process 104 changed to state Running
+Executing POLICE UNIT for 2 ms..
+Process 104 changed to state Terminated
 
-Process         Arrival  Burst  Waiting  Turnaround
-AMBULANCE_1     0        5      0        5
-FIRE_1          1        4      4        8
-POLICE_1        2        5      7        12
-FIRE_2          3        4      11       15
+==================== GANTT CHART ====================
+ ---------------- ---------------- ---------------- ---------------- 
+|   AMBULANCE    |  FIRE BRIGED   |  FIRE BRIGED   |  POLICE UNIT   |
+ ---------------- ---------------- ---------------- ---------------- 
+0                21               33               34               36
+=====================================================
 
-Average Waiting Time   : 5.50 ms
-Average Turnaround Time: 10.00 ms
-CPU Utilization        : 100%
+Name            Arrival    Burst    Waiting    Turnaround     
+------------------------------------------------------------
+AMBULANCE       0          21       0          21             
+FIRE BRIGED     1          12       20         32             
+FIRE BRIGED     2          1        31         32             
+POLICE UNIT     3          2        31         33             
+------------------------------------------------------------
+
+==================== METRICS ====================
+Average Waiting Time    : 20.50 ms
+Average Turnaround Time : 29.50 ms
+CPU Utilization         : 100.00%
+=================================================
+
+## Memory MAP
+
+--- Memory Status (Total: 2 MB) ---
+Status	Size (KB)	Addr	PID
+FREE	1		0	-1
+USED	2		1	102
+USED	4		3	103
+FREE	8		7	-1
+FREE	16		15	-1
+USED	32		31	101
+USED	64		63	104
+FREE	128		127	-1
+FREE	256		255	-1
+FREE	512		511	-1
+FREE	512		1023	-1
+FREE	256		1535	-1
+FREE	128		1791	-1
+FREE	64		1919	-1
+FREE	32		1983	-1
+FREE	16		2015	-1
+FREE	8		2031	-1
+FREE	4		2039	-1
+FREE	2		2043	-1
+FREE	1		2045	-1
+Total Free Memory: 1944 KB
+------------------------------------
+
+--- Memory Usage Statistics ---
+Total RAM:   2097152 KB
+Actual Used: 70 KB (Process payloads)
+Wasted:      32 KB (Internal Fragmentation)
+Free Space:  1944 KB (Unallocated blocks)
+Active Processes: 4
+Fragmentation Rate: 31.37%
+-------------------------------
 ```
 
 ---

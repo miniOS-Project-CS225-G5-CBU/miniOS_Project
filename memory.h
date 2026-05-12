@@ -57,6 +57,7 @@ int translate_addr(int pid, int virtual_addr); // DONE To simulate how the CPU w
 void display_memory_map(); //DONE
 
 void free_memory(int pid); //DONE
+void free_memory_silent(int pid);
 int alloc_memory(int pid, int size); // DONE Memory allocation
 
 #endif /*MEMORY_H*/
