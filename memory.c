@@ -61,7 +61,7 @@ int alloc_memory(int pid, int size) {
                 
                 printf(GRN"Memory allocated: %d KB to PID %d at address %d\n"RST, size, pid, address);
                 char log_msg[128];
-                sprintf(log_msg, "Allocated %d KB to PID %d at addr %d", size, pid, address);
+                sprintf(log_msg, "Allocated %d KB to PID %d at address %d", size, pid, address);
                 log_event(log_msg);
                 return address;
             }
@@ -70,7 +70,9 @@ int alloc_memory(int pid, int size) {
     }
 
     printf(RED"Allocation failed: No suitable block found\n"RST);
-    log_event("Allocation failed: No suitable block found");
+    char log_msg[100];
+    sprintf(log_msg, "Allocation Failed | PID: %d | Reason: No suitable block found", pid);
+    log_event(log_msg);
     return -1;
 }
 
@@ -162,7 +164,7 @@ void free_memory_internal(int pid, int silent) {
         current = current->next;
     }
     printf(RED"Failed to free memory: PID %d not found\n"RST, pid);
-    sprintf(log_msg, "Failed to free memory: PID %d not found", pid);
+    sprintf(log_msg, "Failed to free memory | PID: %d | Reason: PID not found", pid);
     log_event(log_msg);
     if (!silent) {
         PAUSE_SCREEN();
@@ -260,6 +262,7 @@ int translate_addr(int pid, int virtual_addr) {
     // 3. Check if the page is valid (Page Fault Check)
     if (!page_tables[pt_idx].pages[virtual_page].valid) {
         printf(RED"Error: Page fault - virtual page %d not valid\n"RST, virtual_page);
+        char log_msg[100];
         sprintf(log_msg, "Page Fault: PID %d, Virtual Page %d", pid, virtual_page);
         log_event(log_msg);
         return -1;
@@ -273,7 +276,7 @@ int translate_addr(int pid, int virtual_addr) {
     while (current != NULL) {
         if (current->block_id == target_block_id) {
             int phys_addr = current->start_addr + offset;
-            
+            char log_msg[100];
             sprintf(log_msg, "Translate: PID %d, VA %d -> PA %d", pid, virtual_addr, phys_addr);
             log_event(log_msg);
             return phys_addr;

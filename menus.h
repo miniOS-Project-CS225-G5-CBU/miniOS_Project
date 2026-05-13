@@ -104,13 +104,10 @@ static inline int file_management_menu(){
     int fm_choice;
     CLEAR_SCREEN(); 
     printf("--- File Management ---\n");
-    printf("1. Create File\n");
-    printf("2. Delete File\n");
-    printf("3. List Files / Disk Status\n");
-    printf("4. View logs\n");
-    printf("5. Clear logs\n");
-    printf("0. Back to Main Menu");
-    fm_choice = validateInput(0, 5);
+    printf("1. View logs\n");
+    printf("2. Clear logs\n");
+    printf("3. Back to Main Menu");
+    fm_choice = validateInput(1, 3);
     
     return fm_choice;
 }
@@ -119,28 +116,16 @@ static inline int memory_management_menu(){
     int mm_choice;
     CLEAR_SCREEN(); 
     printf("--- Memory Management ---\n");
-    printf("1. Free Memory\n");
+    printf("1. Allocate Memory to Process\n");
     printf("2. Display Memory Map\n");
     printf("3. Display Usage Statistics\n");
-    printf("4. Allocate Memory to Process\n");
+    printf("4. Free Memory\n");
     printf("5. Back to Main Menu");
     mm_choice = validateInput(1, 5);
     
     return mm_choice;
 }
 
-static inline int my_memory_management_menu(){
-    int mm_choice;
-    CLEAR_SCREEN(); 
-    printf("--- Memory Management ---\n");
-    printf("1. Display Memory Map\n");
-    printf("2. Allocate Memory\n");
-    printf("3. Deallocate Memory\n");
-    printf("4. Back to Main Menu");
-    mm_choice = validateInput(1, 4);
-    
-    return mm_choice;
-}
 
 static inline int deadlock_handling_menu(){
     int dh_choice;
@@ -152,16 +137,6 @@ static inline int deadlock_handling_menu(){
     dh_choice = validateInput(1, 3);
 
     return dh_choice;
-}
-
-// This needs to be deleted, since no longer implemented
-static inline int go_back_menu(){
-    int go_back_choice;
-    printf("\nPress 1 to go to previous menu, 0 to go to Main Menu ");
-    go_back_choice = validateInput(0, 1);
-
-    return go_back_choice;
-
 }
 
 #endif

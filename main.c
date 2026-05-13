@@ -8,6 +8,8 @@
 #include "file_log.h"          // Event logging system
 #include "memory.h"            // Memory allocation and paging
 
+// Compile Code: gcc main.c process.c deadlock.c scheduler.c memory.c file_log.c file_management.c ui_comp.c -o os
+
 int main(){
     int pid;    // Temporary storage for Process ID input
     int choice; // Main menu selection
@@ -16,8 +18,7 @@ int main(){
     init_logger();           // Set up the log file (emergency.log)
     init_memory();           // Partition memory and set up linked list
     init_paging();           // Clear all page tables
-    //init_resources();      // Optional: Pre-allocate resources for deadlock module
-    init_file_management();  // Reset simulated disk space
+    init_resources();      // Optional: Pre-allocate resources for deadlock module
 
     // Main Control Loop - keeps the system running until the user selects "Exit"
     while(1){
@@ -32,19 +33,25 @@ int main(){
                         create_process();
                     }
                     else if(process_menu_choice == 2){
-                        printf("Enter PID to suspend: ");
+                        CLEAR_SCREEN();
+                        display_process_table();
+                        printf("\nEnter PID to suspend: ");
                         if(scanf("%d", &pid) == 1){
                             clear_input_buffer(); // Clear any trailing newline chars
                             suspend_process(pid);  
                         }
                     }else if(process_menu_choice == 3){
-                        printf("Enter PID to resume: ");
+                        CLEAR_SCREEN();
+                        display_process_table();
+                        printf("\nEnter PID to resume: ");
                         if(scanf("%d", &pid) == 1){
                             clear_input_buffer();
                             resume_process(pid);           
                         }
                     }else if(process_menu_choice == 4){
-                        printf("Enter PID to terminate: ");
+                        CLEAR_SCREEN();
+                        display_process_table();
+                        printf("\nEnter PID to terminate: ");
                         if(scanf("%d", &pid) == 1){
                             clear_input_buffer();
                             terminate_process(pid);
@@ -63,9 +70,11 @@ int main(){
                 while(1){
                     int cpu_scheduling_choice = cpu_scheduler_menu();
                     if(cpu_scheduling_choice == 1){ // FCFS
+                        CLEAR_SCREEN();
                         run_fcfs();
                         PAUSE_SCREEN();
                     }else if(cpu_scheduling_choice == 2){ // Priority
+                        CLEAR_SCREEN();
                         run_priority();
                         PAUSE_SCREEN();
                     }else if(cpu_scheduling_choice == 3){
@@ -78,33 +87,11 @@ int main(){
                 while(1){
                     int memory_menu_choice = memory_management_menu();
                     if(memory_menu_choice == 1){ // Deallocate
-                        int pid_free;
-                        printf("Enter PID to free memory: ");
-                        if(scanf("%d", &pid_free) == 1){
-                            clear_input_buffer();
-                            free_memory(pid_free);
-                            
-                            // Return process to NEW state if it exists
-                            for(int i = 0; i < process_count; i++){
-                                if(process_table[i].pid == pid_free){
-                                    process_table[i].state = NEW;
-                                    printf(GRN"Process %d state returned to NEW.\n"RST, pid_free);
-                                    break;
-                                }
-                            }
-                            PAUSE_SCREEN();
-                        }
-                    } else if(memory_menu_choice == 2){
+                        // 
                         CLEAR_SCREEN();
-                        display_memory_map();
-                        PAUSE_SCREEN();
-                    } else if(memory_menu_choice == 3){
-                        CLEAR_SCREEN();
-                        get_usage_stats();
-                        PAUSE_SCREEN();
-                    } else if(memory_menu_choice == 4){
                         int pid_alloc;
-                        printf("Enter PID to allocate memory for: ");
+                        display_process_table();
+                        printf("\nEnter PID to allocate memory for: ");
                         if(scanf("%d", &pid_alloc) == 1){
                             clear_input_buffer();
                             
@@ -120,10 +107,10 @@ int main(){
                             if(proc_idx == -1){
                                 printf(RED"Process with PID %d not found.\n"RST, pid_alloc);
                             } else if(process_table[proc_idx].state != NEW){
-                                printf(RED"Process %d is not in NEW state. Current state: %s\n"RST, pid_alloc, state_to_string(process_table[proc_idx].state));
+                                printf(RED"Process %d already allocated to memory. Current state: %s\n"RST, pid_alloc, state_to_string(process_table[proc_idx].state));
                             } else {
                                 // Choose strategy then allocate
-                                printf("\nChoose Strategy for this allocation:\n1. First Fit\n2. Best Fit\n");
+                                printf("\nChoose Strategy for this allocation:\n1. First Fit\n2. Best Fit");
                                 int strat = validateInput(1, 2);
                                 set_algorithm((allocStrategies)(strat - 1));
                                 
@@ -133,6 +120,33 @@ int main(){
                                     printf(GRN"Process %d is now READY.\n"RST, pid_alloc);
                                 } else {
                                     printf(RED"Allocation failed. Process %d remains in NEW state.\n"RST, pid_alloc);
+                                }
+                            }
+                            // PAUSE_SCREEN();
+                        }
+                    } else if(memory_menu_choice == 2){
+                        CLEAR_SCREEN();
+                        display_memory_map();
+                        PAUSE_SCREEN();
+                    } else if(memory_menu_choice == 3){
+                        CLEAR_SCREEN();
+                        get_usage_stats();
+                        PAUSE_SCREEN();
+                    } else if(memory_menu_choice == 4){
+                        int pid_free;
+                        CLEAR_SCREEN();
+                        display_process_table();
+                        printf("Enter PID to free memory: ");
+                        if(scanf("%d", &pid_free) == 1){
+                            clear_input_buffer();
+                            free_memory(pid_free);
+                            
+                            // Return process to NEW state if it exists
+                            for(int i = 0; i < process_count; i++){
+                                if(process_table[i].pid == pid_free){
+                                    process_table[i].state = NEW;
+                                    printf(GRN"Process %d state returned to NEW.\n"RST, pid_free);
+                                    break;
                                 }
                             }
                             PAUSE_SCREEN();
@@ -147,6 +161,8 @@ int main(){
                 while(1){
                     int deadlock_choice = deadlock_handling_menu();
                     if(deadlock_choice == 1){ // Request
+                        CLEAR_SCREEN(); 
+                        display_process_table();
                         printf("Enter PID requesting resources: ");
                         int d_pid; 
                         if (scanf("%d", &d_pid) == 1) {
@@ -162,6 +178,15 @@ int main(){
                                 CLEAR_SCREEN();
                                 break; 
                             }
+                            // if (proc_index == -1){
+                            //     printf(RED"Error: Process PID %d not found.\n"RST, d_pid);
+                            //     char log_msg[100];
+                            //     sprintf(log_msg, "Resource request failed | PID: %d | Reason: Process not found", d_pid);
+                            //     log_event(log_msg);
+                            //     PAUSE_SCREEN();
+                            //     CLEAR_SCREEN();
+                            //     continue;
+                            // }                     
 
                             // 2. Initialize max need if needed
                             int max_set = 0;
@@ -175,7 +200,6 @@ int main(){
                                     scanf("%d", &max_need[proc_index][j]);
                                 }
                             }
-
                             // 3. Process the actual resource request
                             int request[NUM_RESOURCES];
                             printf("Enter units to request:\n");
@@ -199,29 +223,13 @@ int main(){
             case 5: { // File Management / Logs
                 while(1){
                     int file_log_choice = file_management_menu();
-                    if(file_log_choice == 1){ // Create File
-                        char file_name[64];
-                        int size = 0;
-                        printf("Enter file name: ");
-                        scanf("%s", file_name);
-                        printf("Enter file size KB: ");
-                        scanf("%d", &size);
-                        create_file(file_name, size);
-                    }else if(file_log_choice == 2){ // Delete File
-                        char file_name[64];
-                        printf("Enter file name to delete: ");
-                        scanf("%s", file_name);
-                        delete_file(file_name);
-                    }else if(file_log_choice == 3){ // List
-                        view_files();
-                        get_disk_usage();
-                        PAUSE_SCREEN();
-                    }else if(file_log_choice == 4){ // View Logs
+                    if(file_log_choice == 1){ // View Logs
+                        CLEAR_SCREEN();
                         view_log();
                         PAUSE_SCREEN();
-                    }else if(file_log_choice == 5){ // Clear Logs
+                    }else if(file_log_choice == 2){ // Clear Logs
                         clear_log();
-                    }else if(file_log_choice == 0){
+                    }else if(file_log_choice == 3){
                         break; // Return to Main Menu
                     }
                 }
