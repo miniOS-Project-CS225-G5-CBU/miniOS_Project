@@ -20,7 +20,7 @@ const char* state_to_string(ProcessState state) {
     }
 }
 
-void create_process(){
+void create_process(const char* name, int priority, int burst_time, int memory_required){
     PCB new_process;
     
     if (process_count >= MAX_PROCESSES) {
@@ -28,20 +28,14 @@ void create_process(){
         return;
     }
     
-    CLEAR_SCREEN();
     new_process.pid = total_created_processes + 101;
     total_created_processes++;
 
-    printf("Choose an Emergency task:\n");
-    printf("1. AMBULANCE \n2. POLICE UNIT \n3. FIRE BRIGED");
-    int name_choice = validateInput(1, 3);
-    if(name_choice == 1) strcpy(new_process.name, "AMBULANCE");
-    else if(name_choice == 2) strcpy(new_process.name, "POLICE UNIT");
-    else if(name_choice == 3) strcpy (new_process.name, "FIRE BRIGED");
-    
-    new_process.priority = getPositiveInt(1, 3, "Enter Priority level [1 = Highest, 3 = Lowest]: ");
-    new_process.burst_time = getPositiveInt(1, 10000, "Enter response time (ms): ");
-    new_process.memory_required = getPositiveInt(1, 1000, "Enter required memory(KB): ");
+    strncpy(new_process.name, name, 29);
+    new_process.name[29] = '\0';
+    new_process.priority = priority;
+    new_process.burst_time = burst_time;
+    new_process.memory_required = memory_required;
     
     new_process.arrival_time = arrival_counter;
     new_process.waiting_time = 0;
@@ -60,8 +54,6 @@ void create_process(){
 
     printf(GRN"\nTask %s created successfully with PID %d. \n"RST, new_process.name, new_process.pid);
     printf("\nTotal emergencies created: %d\n", process_count);
-    PAUSE_SCREEN();
-    CLEAR_SCREEN();
 }
 
 void display_process_table(){

@@ -9,10 +9,14 @@
 #ifdef _WIN32
     #define CLEAR_SCREEN() system("cls")
     #define PAUSE_SCREEN() system("pause")
+#elif defined(GUI_MODE)
+    // When building the GUI dashboard, blocking terminal I/O must be suppressed
+    #define CLEAR_SCREEN() ((void)0)
+    #define PAUSE_SCREEN() ((void)0)
 #else
     // Native Unix/ANSI standard
     #define CLEAR_SCREEN() printf("\033[H\033[2J")
-    #define PAUSE_SCREEN() do { printf("\nPress Enter to continue..."); clear_input_buffer(); /*getchar()*/; } while(0)
+    #define PAUSE_SCREEN() do { printf("\nPress Enter to continue..."); clear_input_buffer(); } while(0)
 #endif
 
 static inline void clear_input_buffer() {

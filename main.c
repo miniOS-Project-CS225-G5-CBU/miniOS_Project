@@ -29,7 +29,21 @@ int main(){
                     int process_menu_choice = process_management();
                     if(process_menu_choice == 1){
                         CLEAR_SCREEN();
-                        create_process();
+                        printf("Choose an Emergency task:\n");
+                        printf("1. AMBULANCE \n2. POLICE UNIT \n3. FIRE BRIGED");
+                        int name_choice = validateInput(1, 3);
+                        char name[30];
+                        if(name_choice == 1) strcpy(name, "AMBULANCE");
+                        else if(name_choice == 2) strcpy(name, "POLICE UNIT");
+                        else if(name_choice == 3) strcpy(name, "FIRE BRIGED");
+                        
+                        int priority = getPositiveInt(1, 3, "Enter Priority level [1 = Highest, 3 = Lowest]: ");
+                        int burst_time = getPositiveInt(1, 10000, "Enter response time (ms): ");
+                        int memory_required = getPositiveInt(1, 1000, "Enter required memory(KB): ");
+                        
+                        create_process(name, priority, burst_time, memory_required);
+                        PAUSE_SCREEN();
+                        CLEAR_SCREEN();
                     }
                     else if(process_menu_choice == 2){
                         printf("Enter PID to suspend: ");

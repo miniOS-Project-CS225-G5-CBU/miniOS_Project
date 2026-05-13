@@ -9,7 +9,7 @@
 extern char resource_names[NUM_RESOURCES][20];
 
 // Available units of each resource type
-extern int available_resources[NUM_RESOURCES];
+extern int available[NUM_RESOURCES];
 
 // How much each process has currently been allocated
 // allocation[pid][resource_type] = units allocated
