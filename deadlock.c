@@ -99,52 +99,126 @@ int is_safe_state() {
 }
 
 // ============================================================
-// REQUEST RESOURCES
+// SET MAX NEED (called by GUI at process creation)
 // ============================================================
-void request_resources(int pid, int request[]) {
-    // derive index directly from PID
+void set_max_need(int pid, int need[]) {
+    int proc_index = pid - 101;
+    if (proc_index < 0 || proc_index >= MAX_PROCESSES) return;
+    for (int j = 0; j < NUM_RESOURCES; j++) {
+        max_need[proc_index][j] = need[j];
+    }
+}
+
+// ============================================================
+// TRY REQUEST RESOURCES (non-blocking, used by GUI)
+// Returns: 1 = granted (safe), 0 = denied (would deadlock), -1 = error
+// ============================================================
+int try_request_resources(int pid, int request[]) {
     int proc_index = pid - 101;
 
-    // validate range
     if (proc_index < 0 || proc_index >= MAX_PROCESSES) {
-        printf("Error: PID %d is out of bounds.\n", pid);
-        char log_msg[100];
-        sprintf(log_msg, "Resource request failed | PID: %d | Reason: Out of bounds", pid);
-        log_event(log_msg);
-        PAUSE_SCREEN();
-        CLEAR_SCREEN();
-        return;
+        error_output("Error: PID %d is out of bounds.\n", pid);
+        log_event("Resource request failed: PID out of bounds");
+        return -1;
     }
 
-    // verify process exists in process_table
     int exists = 0;
     for (int i = 0; i < process_count; i++) {
-        if (process_table[i].pid == pid) {
-            exists = 1;
-            break;
+        if (process_table[i].pid == pid) { exists = 1; break; }
+    }
+    if (!exists) {
+        error_output("Error: Process PID %d not found.\n", pid);
+        log_event("Resource request failed: Process not found");
+        return -1;
+    }
+
+    int max_set = 0;
+    for (int j = 0; j < NUM_RESOURCES; j++) {
+        if (max_need[proc_index][j] > 0) { max_set = 1; break; }
+    }
+    if (!max_set) {
+        error_output("Error: Max need not declared for PID %d.\n", pid);
+        log_event("Resource request failed: Max need not declared");
+        return -1;
+    }
+
+    int need[NUM_RESOURCES];
+    for (int j = 0; j < NUM_RESOURCES; j++) {
+        need[j] = max_need[proc_index][j] - allocation[proc_index][j];
+    }
+
+    for (int j = 0; j < NUM_RESOURCES; j++) {
+        if (request[j] > need[j]) {
+            error_output("Error: Request exceeds maximum need for %s.\n", resource_names[j]);
+            char log_msg[150];
+            sprintf(log_msg, "Resource request failed | PID: %d | Exceeds max need for %s", pid, resource_names[j]);
+            log_event(log_msg);
+            return -1;
         }
     }
 
-    if (!exists) {
-        printf("Error: Process PID %d not found.\n", pid);
-        char log_msg[100];
-        sprintf(log_msg, "Resource request failed | PID: %d | Reason: Process not found", pid);
+    for (int j = 0; j < NUM_RESOURCES; j++) {
+        if (request[j] > available[j]) {
+            error_output("Error: Not enough %s available.\n", resource_names[j]);
+            char log_msg[150];
+            sprintf(log_msg, "Resource request failed | PID: %d | Not enough %s available", pid, resource_names[j]);
+            log_event(log_msg);
+            return 0;
+        }
+    }
+
+    for (int j = 0; j < NUM_RESOURCES; j++) {
+        available[j]              -= request[j];
+        allocation[proc_index][j] += request[j];
+    }
+
+    if (is_safe_state()) {
+        char log_msg[150];
+        sprintf(log_msg, "Resource request granted | PID: %d | Vehicles: %d | Radios: %d | Kits: %d",
+                pid, request[0], request[1], request[2]);
         log_event(log_msg);
-        PAUSE_SCREEN();
-        CLEAR_SCREEN();
+        return 1;
+    } else {
+        for (int j = 0; j < NUM_RESOURCES; j++) {
+            available[j]              += request[j];
+            allocation[proc_index][j] -= request[j];
+        }
+        error_output("Error: Granting request for PID %d would cause deadlock.\n", pid);
+        char log_msg[150];
+        sprintf(log_msg, "Resource request denied | PID: %d | Would cause deadlock", pid);
+        log_event(log_msg);
+        return 0;
+    }
+}
+
+// ============================================================
+// REQUEST RESOURCES (console version with blocking I/O)
+// ============================================================
+void request_resources(int pid, int request[]) {
+    int proc_index = pid - 101;
+
+    if (proc_index < 0 || proc_index >= MAX_PROCESSES) {
+        error_output("Error: PID %d is out of bounds.\n", pid);
+        log_event("Resource request failed: PID out of bounds");
+        PAUSE_SCREEN(); CLEAR_SCREEN();
         return;
     }
 
-    // check if max need has been declared yet
-    int max_set = 0;
-    for (int j = 0; j < NUM_RESOURCES; j++) {
-        if (max_need[proc_index][j] > 0) {
-            max_set = 1;
-            break;
-        }
+    int exists = 0;
+    for (int i = 0; i < process_count; i++) {
+        if (process_table[i].pid == pid) { exists = 1; break; }
+    }
+    if (!exists) {
+        error_output("Error: Process PID %d not found.\n", pid);
+        log_event("Resource request failed: Process not found");
+        PAUSE_SCREEN(); CLEAR_SCREEN();
+        return;
     }
 
-    // if not set yet prompt user to declare it
+    int max_set = 0;
+    for (int j = 0; j < NUM_RESOURCES; j++) {
+        if (max_need[proc_index][j] > 0) { max_set = 1; break; }
+    }
     if (!max_set) {
         printf("\nProcess PID %d has not declared its maximum resource need yet.\n", pid);
         printf("Declare the maximum units this process will EVER need:\n");
@@ -154,74 +228,16 @@ void request_resources(int pid, int request[]) {
         }
     }
 
-    // calculate need = max_need - allocation
-    int need[NUM_RESOURCES];
-    for (int j = 0; j < NUM_RESOURCES; j++) {
-        need[j] = max_need[proc_index][j] - allocation[proc_index][j];
-    }
+    int result = try_request_resources(pid, request);
 
-    // step 1 — check if request exceeds need
-    for (int j = 0; j < NUM_RESOURCES; j++) {
-        if (request[j] > need[j]) {
-            printf("Error: Request exceeds maximum need for %s.\n", resource_names[j]);
-            char log_msg[150];
-            sprintf(log_msg,
-                    "Resource request failed | PID: %d | Reason: Exceeds max need for %s",
-                    pid, resource_names[j]);
-            log_event(log_msg);
-            PAUSE_SCREEN();
-            CLEAR_SCREEN();
-            return;
-        }
-    }
-
-    // step 2 — check if request exceeds available
-    for (int j = 0; j < NUM_RESOURCES; j++) {
-        if (request[j] > available[j]) {
-            printf("Error: Not enough %s available. Process must wait.\n", resource_names[j]);
-            char log_msg[150];
-            sprintf(log_msg,
-                    "Resource request failed | PID: %d | Reason: Not enough %s available",
-                    pid, resource_names[j]);
-            log_event(log_msg);
-            PAUSE_SCREEN();
-            CLEAR_SCREEN();
-            return;
-        }
-    }
-
-    // step 3 — pretend to grant
-    for (int j = 0; j < NUM_RESOURCES; j++) {
-        available[j]              -= request[j];
-        allocation[proc_index][j] += request[j];
-    }
-
-    // step 4 — run safety check
-    if (is_safe_state()) {
-        char log_msg[150];
-        sprintf(log_msg,
-                "Resource request granted | PID: %d | Vehicles: %d | Radios: %d | Kits: %d",
-                pid, request[0], request[1], request[2]);
-        log_event(log_msg);
+    if (result == 1) {
         printf("Request granted. System is in a safe state.\n");
-        PAUSE_SCREEN();
-        CLEAR_SCREEN();
-    } else {
-        // roll back
-        for (int j = 0; j < NUM_RESOURCES; j++) {
-            available[j]              += request[j];
-            allocation[proc_index][j] -= request[j];
-        }
-        char log_msg[150];
-        sprintf(log_msg,
-                "Resource request denied | PID: %d | Reason: Would cause deadlock",
-                pid);
-        log_event(log_msg);
-        printf("Request denied — granting this would cause a deadlock.\n");
+    } else if (result == 0) {
+        printf("Request denied - granting this would cause a deadlock.\n");
         printf("Process PID %d must wait.\n", pid);
-        PAUSE_SCREEN();
-        CLEAR_SCREEN();
     }
+    PAUSE_SCREEN();
+    CLEAR_SCREEN();
 }
 
 // ============================================================

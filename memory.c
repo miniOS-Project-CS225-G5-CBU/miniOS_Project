@@ -69,7 +69,7 @@ int alloc_memory(int pid, int size) {
         }
     }
 
-    printf(RED"Allocation failed: No suitable block found\n"RST);
+    error_output("Allocation failed: No suitable block found\n");
     log_event("Allocation failed: No suitable block found");
     return -1;
 }
@@ -161,7 +161,7 @@ void free_memory_internal(int pid, int silent) {
         }
         current = current->next;
     }
-    printf(RED"Failed to free memory: PID %d not found\n"RST, pid);
+    error_output("Failed to free memory: PID %d not found\n", pid);
     sprintf(log_msg, "Failed to free memory: PID %d not found", pid);
     log_event(log_msg);
     if (!silent) {
@@ -249,7 +249,7 @@ int translate_addr(int pid, int virtual_addr) {
     }
 
     if (pt_idx == -1) {
-        printf(RED "Error: No Page Table for PID %d\n" RST, pid);
+        error_output("Error: No Page Table for PID %d\n", pid);
         return -1;
     }
 
@@ -259,7 +259,7 @@ int translate_addr(int pid, int virtual_addr) {
 
     // 3. Check if the page is valid (Page Fault Check)
     if (!page_tables[pt_idx].pages[virtual_page].valid) {
-        printf(RED"Error: Page fault - virtual page %d not valid\n"RST, virtual_page);
+        error_output("Error: Page fault - virtual page %d not valid\n", virtual_page);
         sprintf(log_msg, "Page Fault: PID %d, Virtual Page %d", pid, virtual_page);
         log_event(log_msg);
         return -1;
@@ -303,35 +303,39 @@ float calc_fragmentation() {
     return (float)total_wasted;
 }
 
-void get_usage_stats() {
-    int total_capacity_used = 0; // Total size of all occupied blocks
-    int total_actual_used = 0;   // Sum of actual process sizes
-    int total_free = 0;
-    int num_processes = 0;
+MemoryUsageStats get_usage_stats() {
+    MemoryUsageStats stats = {0, 0, 0, 0, 0};
+    int total_capacity_used = 0;
 
     MemoryBlock *current = memory_list;
 
     while (current != NULL) {
         if (current->is_free) {
-            total_free += current->size;
+            stats.total_free += current->size;
         } else {
             total_capacity_used += current->size;
-            total_actual_used += current->allocated_size; // The "real" usage
-            num_processes++;
+            stats.total_actual_used += current->allocated_size;
+            stats.num_processes++;
         }
         current = current->next;
     }
 
-    // Fragmentation is the gap between capacity and actual use
-    int internal_frag = total_capacity_used - total_actual_used;
-    float frag_percent = (total_capacity_used > 0) ? ((float)internal_frag / total_capacity_used) * 100 : 0;
+    stats.internal_frag = (float)(total_capacity_used - stats.total_actual_used);
+    float total_used = stats.total_actual_used + stats.internal_frag;
+    stats.frag_percent = (total_used > 0) ? (stats.internal_frag / total_used) * 100 : 0;
+
+    return stats;
+}
+
+void display_usage_stats() {
+    MemoryUsageStats stats = get_usage_stats();
 
     printf("\n--- Memory Usage Statistics ---\n");
     printf("Total RAM:   %d MB\n", ((MAX_RAM_SIZE/1024)/1024));
-    printf("Actual Used: %.2f MB (Process payloads)\n", (float)total_actual_used/1024);
-    printf("Wasted:      %.2f MB (Internal Fragmentation)\n", (float)internal_frag/1024);
-    printf("Free Space:  %.2f MB (Unallocated blocks)\n", (float)total_free/1024);
-    printf("Active Processes: %d\n", num_processes);
-    printf("Fragmentation Rate: %.2f%%\n", frag_percent);
+    printf("Actual Used: %.2f MB (Process payloads)\n", (float)stats.total_actual_used/1024);
+    printf("Wasted:      %.2f MB (Internal Fragmentation)\n", stats.internal_frag/1024);
+    printf("Free Space:  %.2f MB (Unallocated blocks)\n", (float)stats.total_free/1024);
+    printf("Active Processes: %d\n", stats.num_processes);
+    printf("Fragmentation Rate: %.2f%%\n", stats.frag_percent);
     printf("-------------------------------\n");
 }

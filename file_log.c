@@ -1,7 +1,32 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #include "file_log.h"
 #include "menus.h"
+
+static error_handler_fn error_handler = NULL;
+
+void set_error_handler(error_handler_fn handler) {
+    error_handler = handler;
+}
+
+void error_output(const char* format, ...) {
+    va_list args;
+    va_start(args, format);
+
+    if (error_handler) {
+        char buf[1024];
+        vsnprintf(buf, sizeof(buf), format, args);
+        error_handler(buf);
+    } else {
+        printf(RED);
+        vprintf(format, args);
+        printf(RST);
+    }
+
+    va_end(args);
+}
 
 void init_logger() {
     FILE* file = fopen(LOG_FILE, "w");

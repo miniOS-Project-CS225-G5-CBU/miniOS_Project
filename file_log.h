@@ -7,8 +7,14 @@
 #ifndef FILE_LOG_H
 #define FILE_LOG_H
 
+#include <stdarg.h>
+
 #define LOG_FILE "emergency.log"
 
+typedef void (*error_handler_fn)(const char* msg);
+
+void set_error_handler(error_handler_fn handler);
+void error_output(const char* format, ...);
 void init_logger();
 void log_event(char* message);
 void view_log();

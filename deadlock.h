@@ -22,6 +22,8 @@ extern int max_need[MAX_PROCESSES][NUM_RESOURCES];
 // Function prototypes
 void init_resources();
 void request_resources(int pid, int request[]);
+int try_request_resources(int pid, int request[]);
+void set_max_need(int pid, int need[]);
 // void release_resources(int pid, int release[]);
 int is_safe_state();
 void display_resource_table();

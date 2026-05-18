@@ -142,33 +142,38 @@ void print_gantt_chart(PCB sorted[], int n) {
     printf("\n=====================================================\n");
 }
 
-void display_metrics(PCB sorted[], int n){
-    float total_waiting_time = 0;
-    float total_turnaround_time = 0;
+SchedMetrics compute_sched_metrics(PCB sorted[], int n){
+    SchedMetrics m = {0, 0, 0, 0};
+    if (n == 0) return m;
+
+    float total_waiting_time = 0, total_turnaround_time = 0;
     int total_burst_time = 0;
-    // int last_finish_time = 0;   
     int start_time = sorted[0].arrival_time;
-    int last_finish_time = start_time; // Initialize to the arrival time of the first process
+    int last_finish_time = start_time;
 
     for (int i = 0; i < n; i++){
         total_waiting_time += sorted[i].waiting_time;
         total_turnaround_time += sorted[i].turnaround_time;
         total_burst_time += sorted[i].burst_time;
-        last_finish_time += sorted[i].burst_time; // Increment finish time by each process's burst time
+        last_finish_time += sorted[i].burst_time;
     }
-    // last finish time = last process's waiting time + burst time
-    // last_finish_time = sorted[n-1].waiting_time + sorted[n-1].burst_time;
-    
-    float avg_waiting = total_waiting_time / n;
-    float avg_turnaround = total_turnaround_time / n;
-    float cpu_utilization = ((float)total_burst_time / (last_finish_time - start_time)) * 100; // Percentage of time CPU was busy vs idle time
+
+    m.avg_wait = total_waiting_time / n;
+    m.avg_turnaround = total_turnaround_time / n;
+    float span = (float)(last_finish_time - start_time);
+    m.cpu_util = (span > 0) ? ((float)total_burst_time / span) * 100.0f : 0.0f;
+    m.total_burst = total_burst_time;
+    return m;
+}
+
+void display_metrics(PCB sorted[], int n){
+    SchedMetrics m = compute_sched_metrics(sorted, n);
 
     printf("\n==================== METRICS ====================\n");
-    printf("Average Waiting Time    : %.2f ms\n", avg_waiting);
-    printf("Average Turnaround Time : %.2f ms\n", avg_turnaround);
-    printf("CPU Utilization         : %.2f%%\n",  cpu_utilization);
+    printf("Average Waiting Time    : %.2f ms\n", m.avg_wait);
+    printf("Average Turnaround Time : %.2f ms\n", m.avg_turnaround);
+    printf("CPU Utilization         : %.2f%%\n",  m.cpu_util);
     printf("=================================================\n");
-
 }
 
 void display_scheduling_table(PCB sorted[], int n) {

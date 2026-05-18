@@ -10,10 +10,13 @@
 #include <FL/Fl_Int_Input.H>
 #include <FL/Fl_Choice.H>
 #include <FL/Fl_Scroll.H>
+#include <FL/fl_ask.H>
 #include <iostream>
 #include <vector>
 #include <string>
 #include <fstream>
+#include <cstdio>
+#include <cstring>
 
 // Include Backend Headers
 extern "C" {
@@ -62,9 +65,13 @@ public:
         column_widths(widths);
         column_char('\t');
         color(SURFACE_COLOR);
+        selection_color(SURFACE_COLOR);
         textcolor(TEXT_PRIMARY);
         textsize(12);
         box(FL_NO_BOX);
+        scrollbar.box(FL_NO_BOX);
+        scrollbar.color(SURFACE_COLOR);
+        scrollbar.selection_color(SURFACE_COLOR);
     }
 };
 
@@ -74,6 +81,9 @@ struct CreateProcessDialogData {
     Fl_Int_Input *prio_input;
     Fl_Int_Input *burst_input;
     Fl_Int_Input *mem_input;
+    Fl_Int_Input *veh_input;
+    Fl_Int_Input *rad_input;
+    Fl_Int_Input *med_input;
 };
 
 struct AllocDialogData {
@@ -164,8 +174,7 @@ public:
             // Process name inside bar
             fl_color(FL_WHITE);
             fl_font(FL_HELVETICA_BOLD, 10);
-            if (bw > 20) fl_draw(e.name, cur_x + 3, bar_y + bar_h / 2 + 4, bw - 6, 0,
-                                 FL_ALIGN_LEFT | FL_ALIGN_CLIP);
+            if (bw > 20) fl_draw(e.name, cur_x + 3, bar_y + bar_h / 2 + 4, bw - 6, 0, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
 
             // Start time label below bar
             char ts[16];
@@ -241,15 +250,183 @@ public:
     }  // end draw()
 };
 
+class MemoryBarWidget : public Fl_Widget {
+    int hovered_block;
+public:
+    MemoryBarWidget(int x_pos, int y_pos, int width, int height)
+        : Fl_Widget(x_pos, y_pos, width, height, 0), hovered_block(-1) {}
+
+    void draw() override {
+        fl_draw_box(FL_RFLAT_BOX, x(), y(), w(), h(), SURFACE_COLOR);
+
+        fl_color(TEXT_PRIMARY);
+        fl_font(FL_HELVETICA_BOLD, 13);
+        fl_draw("Memory Partitions", x() + 15, y() + 20);
+
+        int bar_x = x() + 15;
+        int bar_y = y() + 30;
+        int bar_w = w() - 30;
+        int bar_h = h() - 40;
+        if (bar_w < 10 || bar_h < 5) return;
+
+        const int SEP = 3;
+
+        MemoryBlock *curr = memory_list;
+        int total_size = 0, num_blocks = 0;
+        while (curr) { total_size += curr->size; num_blocks++; curr = curr->next; }
+
+        if (total_size == 0) {
+            fl_color(TEXT_SECONDARY);
+            fl_font(FL_HELVETICA, 11);
+            fl_draw("No memory blocks", bar_x, bar_y + bar_h / 2 + 4);
+            return;
+        }
+
+        int draw_w = bar_w - (num_blocks - 1) * SEP;
+        if (draw_w < num_blocks) draw_w = num_blocks;
+
+        fl_color(fl_rgb_color(0x37, 0x47, 0x51));
+        fl_rect(bar_x - 1, bar_y - 1, bar_w + 2, bar_h + 2);
+
+        curr = memory_list;
+        int bx = bar_x;
+        int idx = 0;
+        while (curr) {
+            int bw = (int)((float)curr->size / total_size * draw_w);
+            if (bw < 2) bw = 2;
+            if (bx + bw > bar_x + draw_w + idx * SEP) bw = bar_x + draw_w + idx * SEP - bx;
+
+            fl_draw_box(FL_FLAT_BOX, bx, bar_y, bw, bar_h,
+                        curr->is_free ? ACCENT_GREEN : ACCENT_RED);
+
+            if (bw > 40) {
+                char lbl[32];
+                if (curr->size >= 1024)
+                    snprintf(lbl, sizeof(lbl), "%d MB", curr->size / 1024);
+                else
+                    snprintf(lbl, sizeof(lbl), "%d KB", curr->size);
+                fl_color(FL_WHITE);
+                fl_font(FL_HELVETICA_BOLD, 9);
+                fl_draw(lbl, bx + 2, bar_y + bar_h / 2 + 3, bw - 4, 0, FL_ALIGN_CENTER | FL_ALIGN_CLIP);
+            }
+
+            bx += bw;
+            curr = curr->next;
+            if (curr) bx += SEP;
+            idx++;
+        }
+
+        if (hovered_block >= 0) {
+            curr = memory_list;
+            for (int i = 0; i < hovered_block && curr; i++) curr = curr->next;
+            if (curr) {
+                char tip[128];
+                snprintf(tip, sizeof(tip), "%s  |  %d KB",
+                         curr->is_free ? "Free" : "Allocated", curr->size);
+                int tw = (int)fl_width(tip) + 12;
+                int tx = Fl::event_x() + 12;
+                if (tx + tw > x() + w()) tx = Fl::event_x() - tw - 5;
+                fl_color(fl_rgb_color(0x0D, 0x11, 0x17));
+                fl_rectf(tx, Fl::event_y() - 16, tw, 18);
+                fl_color(TEXT_PRIMARY);
+                fl_font(FL_HELVETICA, 10);
+                fl_draw(tip, tx + 5, Fl::event_y() - 2);
+            }
+        }
+    }
+
+    int handle(int event) override {
+        switch (event) {
+        case FL_ENTER:
+        case FL_LEAVE:
+            hovered_block = -1;
+            redraw();
+            return 1;
+        case FL_MOVE: {
+            int old = hovered_block;
+            hovered_block = block_at(Fl::event_x(), Fl::event_y());
+            if (hovered_block != old) redraw();
+            return 1;
+        }
+        case FL_PUSH:
+            if (hovered_block >= 0)
+                show_block_info(hovered_block);
+            return 1;
+        default:
+            return Fl_Widget::handle(event);
+        }
+    }
+
+private:
+    int block_at(int mx, int my) {
+        int bar_x = x() + 15, bar_y = y() + 30;
+        int bar_w = w() - 30, bar_h = h() - 40;
+        if (mx < bar_x || mx >= bar_x + bar_w || my < bar_y || my >= bar_y + bar_h)
+            return -1;
+
+        const int SEP = 3;
+        MemoryBlock *curr = memory_list;
+        int total = 0, num = 0;
+        MemoryBlock *t = memory_list;
+        while (t) { total += t->size; num++; t = t->next; }
+        if (total == 0) return -1;
+
+        int draw_w = bar_w - (num - 1) * SEP;
+        if (draw_w < num) draw_w = num;
+
+        int rel = mx - bar_x, pos = 0, idx = 0;
+        while (curr) {
+            int bw = (int)((float)curr->size / total * draw_w);
+            if (bw < 2) bw = 2;
+            if (pos + bw > draw_w) bw = draw_w - pos;
+            if (rel >= pos && rel < pos + bw) return idx;
+            pos += bw;
+            curr = curr->next;
+            if (curr) pos += SEP;
+            idx++;
+        }
+        return -1;
+    }
+
+    void show_block_info(int idx) {
+        MemoryBlock *curr = memory_list;
+        for (int i = 0; i < idx && curr; i++) curr = curr->next;
+        if (!curr) return;
+        char buf[256];
+        snprintf(buf, sizeof(buf),
+                 "Block %d\nSize: %d KB\nStatus: %s",
+                 idx, curr->size, curr->is_free ? "Free" : "Allocated");
+        fl_alert("%s", buf);
+    }
+};
+
 struct SchedDialogData {
     Fl_Window *win;
     Fl_Choice *alg_choice;
 };
 
+// Forward declare for callbacks
+class MiniOSDashboard;
+
+struct SchedRunState {
+    Fl_Window *popup;
+    Fl_Browser *browser;
+    PCB *snapshot;
+    int n;
+    int current;
+    int cur_time;
+};
+
+static MiniOSDashboard *g_dashboard = nullptr;
+
+extern "C" void gui_error_callback(const char* msg) {
+    fl_alert("%s", msg);
+}
+
 class MiniOSDashboard : public Fl_Window {
     ProcessBrowser *proc_table;
     Fl_Browser *event_stream;
-    std::vector<Fl_Box*> memory_blocks;
+    MemoryBarWidget *mem_bar;
     Fl_Box *res_labels[3];
     Fl_Box *system_state_label;
     GanttWidget *gantt_widget;
@@ -288,14 +465,8 @@ class MiniOSDashboard : public Fl_Window {
             system_state_label->labelcolor(ACCENT_RED);
         }
 
-        // Update Memory
-        MemoryBlock *curr = memory_list;
-        int idx = 0;
-        while (curr && idx < memory_blocks.size()) {
-            memory_blocks[idx]->color(curr->is_free ? ACCENT_GREEN : ACCENT_RED);
-            curr = curr->next;
-            idx++;
-        }
+        // Update Memory Bar
+        mem_bar->redraw();
 
         // Update Event Stream
         std::ifstream log_file("emergency.log", std::ios::in);
@@ -312,6 +483,7 @@ class MiniOSDashboard : public Fl_Window {
                         event_stream->bottomline(event_stream->size()); // Auto-scroll
                     }
                 }
+                log_file.clear(); // Clear EOF/fail flags so tellg() returns a valid position
                 last_log_pos = log_file.tellg();
             }
             log_file.close();
@@ -336,19 +508,36 @@ class MiniOSDashboard : public Fl_Window {
         int prio = atoi(data->prio_input->value());
         int burst = atoi(data->burst_input->value());
         int mem = atoi(data->mem_input->value());
+        int veh = atoi(data->veh_input->value());
+        int rad = atoi(data->rad_input->value());
+        int med = atoi(data->med_input->value());
         
         if (prio <= 0) prio = 1;
         if (burst <= 0) burst = 1000;
         if (mem <= 0) mem = 256;
+        if (veh < 0) veh = 0;
+        if (rad < 0) rad = 0;
+        if (med < 0) med = 0;
         
-        create_process(name, prio, burst, mem);
+        int pid = create_process(name, prio, burst, mem);
+        
+        if (pid != -1 && (veh > 0 || rad > 0 || med > 0)) {
+            int request[NUM_RESOURCES] = {veh, rad, med};
+            set_max_need(pid, request);
+            int r = try_request_resources(pid, request);
+            if (r == 0) {
+                error_output("Resources for PID %d denied (would cause deadlock). Process created without resources.\n", pid);
+            } else if (r == -1) {
+                error_output("Resource request failed for PID %d.\n", pid);
+            }
+        }
         
         data->win->hide();
         delete data;
     }
 
     static void create_process_cb(Fl_Widget*, void*) {
-        Fl_Window *popup = new Fl_Window(320, 250, "Create New Process");
+        Fl_Window *popup = new Fl_Window(320, 370, "Create New Process");
         
         Fl_Choice *name_ch = new Fl_Choice(140, 20, 150, 30, "Task Name:");
         name_ch->add("AMBULANCE");
@@ -365,7 +554,16 @@ class MiniOSDashboard : public Fl_Window {
         Fl_Int_Input *mem_in = new Fl_Int_Input(140, 140, 150, 30, "Memory (KB):");
         mem_in->value("256");
         
-        Fl_Button *submit = new Fl_Button(110, 190, 100, 30, "Submit");
+        Fl_Int_Input *veh_in = new Fl_Int_Input(140, 180, 150, 30, "Vehicles:");
+        veh_in->value("0");
+        
+        Fl_Int_Input *rad_in = new Fl_Int_Input(140, 220, 150, 30, "Radios:");
+        rad_in->value("0");
+        
+        Fl_Int_Input *med_in = new Fl_Int_Input(140, 260, 150, 30, "Medical Kits:");
+        med_in->value("0");
+        
+        Fl_Button *submit = new Fl_Button(110, 310, 100, 30, "Submit");
         submit->box(FL_RFLAT_BOX);
         submit->color(ACCENT_BLUE);
         submit->labelcolor(FL_WHITE);
@@ -376,6 +574,9 @@ class MiniOSDashboard : public Fl_Window {
         data->prio_input = prio_in;
         data->burst_input = burst_in;
         data->mem_input = mem_in;
+        data->veh_input = veh_in;
+        data->rad_input = rad_in;
+        data->med_input = med_in;
         
         submit->callback(submit_process_cb, data);
         
@@ -389,19 +590,19 @@ class MiniOSDashboard : public Fl_Window {
         int pid = atoi(data->pid_input->value());
         int strat = data->strat_choice->value(); // 0 = First Fit, 1 = Best Fit
         
-        int proc_idx = -1;
-        for(int i = 0; i < process_count; i++){
-            if(process_table[i].pid == pid){
-                proc_idx = i;
-                break;
-            }
-        }
-        
-        if (proc_idx != -1 && process_table[proc_idx].state == NEW) {
+        ProcessState state = get_process_state(pid);
+        if ((int)state == -1) {
+            error_output("Error: Process PID %d not found.\n", pid);
+        } else if (state != NEW) {
+            error_output("Error: Process PID %d is not in NEW state (current: %s).\n",
+                         pid, state_to_string(state));
+        } else {
             set_algorithm((allocStrategies)strat);
-            if(alloc_memory(pid, process_table[proc_idx].memory_required) != -1){
+            if(alloc_memory(pid, get_process_memory(pid)) != -1){
                 init_page_table(pid);
-                process_table[proc_idx].state = READY;
+                change_state(pid, READY);
+            } else {
+                error_output("Error: Memory allocation failed for PID %d.\n", pid);
             }
         }
         
@@ -441,13 +642,7 @@ class MiniOSDashboard : public Fl_Window {
         int pid = atoi(data->pid_input->value());
         
         free_memory(pid);
-        
-        for(int i = 0; i < process_count; i++){
-            if(process_table[i].pid == pid){
-                process_table[i].state = NEW;
-                break;
-            }
-        }
+        change_state(pid, NEW);
         
         data->win->hide();
         delete data;
@@ -476,26 +671,8 @@ class MiniOSDashboard : public Fl_Window {
     }
 
     static void stats_btn_cb(Fl_Widget*, void*) {
-        int total_capacity_used = 0;
-        int total_actual_used = 0;
-        int total_free = 0;
-        int num_processes = 0;
+        MemoryUsageStats s = get_usage_stats();
 
-        MemoryBlock *current = memory_list;
-        while (current != NULL) {
-            if (current->is_free) {
-                total_free += current->size;
-            } else {
-                total_capacity_used += current->size;
-                total_actual_used += current->allocated_size;
-                num_processes++;
-            }
-            current = current->next;
-        }
-
-        int internal_frag = total_capacity_used - total_actual_used;
-        float frag_percent = (total_capacity_used > 0) ? ((float)internal_frag / total_capacity_used) * 100 : 0;
-        
         char buf[512];
         sprintf(buf, "--- Memory Usage Statistics ---\n\n"
                      "Actual Used:        %.2f MB\n"
@@ -503,12 +680,12 @@ class MiniOSDashboard : public Fl_Window {
                      "Free Space:         %.2f MB\n"
                      "Active Processes:   %d\n"
                      "Fragmentation Rate: %.2f%%", 
-                     (float)total_actual_used/1024,
-                     (float)internal_frag/1024,
-                     (float)total_free/1024,
-                     num_processes,
-                     frag_percent);
-                     
+                     (float)s.total_actual_used/1024,
+                     s.internal_frag/1024,
+                     (float)s.total_free/1024,
+                     s.num_processes,
+                     s.frag_percent);
+                      
         Fl_Window *popup = new Fl_Window(380, 200, "Memory Statistics");
         Fl_Box *text = new Fl_Box(20, 20, 340, 160);
         text->copy_label(buf);
@@ -520,78 +697,163 @@ class MiniOSDashboard : public Fl_Window {
         popup->show();
     }
 
-    static void submit_sched_cb(Fl_Widget*, void* v) {
-        SchedDialogData *data = (SchedDialogData*)v;
-        int alg = data->alg_choice->value();
+    static void sched_start_cb(void* v) {
+        SchedRunState *s = (SchedRunState*)v;
+        PCB *p = &s->snapshot[s->current];
 
-        // Capture READY processes before running
-        PCB snapshot[MAX_PROCESSES];
-        int n = 0;
-        for (int i = 0; i < process_count; i++)
-            if (process_table[i].state == READY)
-                snapshot[n++] = process_table[i];
+        char buf[200];
+        snprintf(buf, sizeof(buf), "@b%s [PID %d] >>> RUNNING (%d ms) <<<",
+                 p->name, p->pid, p->burst_time);
+        s->browser->add(buf);
+        s->browser->bottomline(s->browser->size());
 
-        // Sort by arrival time for chart order
-        for (int i = 0; i < n-1; i++)
-            for (int j = 0; j < n-i-1; j++)
-                if ((alg == 0 && snapshot[j].arrival_time > snapshot[j+1].arrival_time) ||
-                    (alg == 1 && snapshot[j].priority    > snapshot[j+1].priority))
-                { PCB t = snapshot[j]; snapshot[j] = snapshot[j+1]; snapshot[j+1] = t; }
+        change_state(p->pid, RUNNING);
 
-        // Run the actual scheduler
-        if (alg == 0) run_fcfs();
-        else          run_priority();
+        Fl::repeat_timeout(p->burst_time / 1000.0, sched_complete_cb, s);
+    }
 
-        // Build Gantt data from snapshot
+    static void sched_complete_cb(void* v) {
+        SchedRunState *s = (SchedRunState*)v;
+        PCB *p = &s->snapshot[s->current];
+
+        int wt = s->cur_time - p->arrival_time;
+        if (wt < 0) wt = 0;
+        int tat = wt + p->burst_time;
+        p->waiting_time = wt;
+        p->turnaround_time = tat;
+        s->cur_time += p->burst_time;
+
+        char buf[200];
+        snprintf(buf, sizeof(buf), "  %s [PID %d] COMPLETED (wait %d ms, turnaround %d ms)",
+                 p->name, p->pid, wt, tat);
+        s->browser->add(buf);
+        s->browser->bottomline(s->browser->size());
+
+        change_state(p->pid, TERMINATED);
+        free_memory_silent(p->pid);
+
+        for (int k = 0; k < process_count; k++) {
+            if (process_table[k].pid == p->pid) {
+                for (int j = k; j < process_count - 1; j++)
+                    process_table[j] = process_table[j + 1];
+                process_count--;
+                break;
+            }
+        }
+
+        char log_msg[100];
+        snprintf(log_msg, sizeof(log_msg), "Scheduler: %s executed (%d ms)", p->name, p->burst_time);
+        log_event(log_msg);
+
+        s->current++;
+
+        if (s->current >= s->n) {
+            Fl::repeat_timeout(0.5, sched_finish_cb, s);
+        } else {
+            Fl::repeat_timeout(0.3, sched_start_cb, s);
+        }
+    }
+
+    static void sched_finish_cb(void* v) {
+        SchedRunState *s = (SchedRunState*)v;
+
+        s->popup->hide();
+
+        g_dashboard->build_gantt_from_snapshot(s->snapshot, s->n);
+        Fl::redraw();
+
+        delete[] s->snapshot;
+        delete s;
+    }
+
+    void build_gantt_from_snapshot(PCB snapshot[], int n) {
         gantt_data.clear();
         gantt_table.clear();
-        int cur_time = 0;
-        // Compute metrics (same formula as display_metrics() in scheduler.c)
-        float total_wait = 0, total_ta = 0;
-        int total_burst = 0;
-        int start_time = (n > 0) ? snapshot[0].arrival_time : 0;
-        int last_finish = start_time;
 
         for (int i = 0; i < n; i++) {
             GanttEntry e;
             strncpy(e.name, snapshot[i].name, 29);
             e.name[29] = '\0';
-            e.start    = cur_time;
+            e.start    = snapshot[i].waiting_time;
             e.duration = snapshot[i].burst_time;
             e.color    = GANTT_COLORS[i % 8];
             gantt_data.push_back(e);
 
-            // Accumulate metrics
-            int wt = cur_time - snapshot[i].arrival_time;
-            if (wt < 0) wt = 0;
-            int tat = wt + snapshot[i].burst_time;
-            total_wait  += wt;
-            total_ta    += tat;
-            total_burst += snapshot[i].burst_time;
-            last_finish += snapshot[i].burst_time;
-            cur_time    += snapshot[i].burst_time;
-
-            // Table row
             GanttTableRow row;
             strncpy(row.name, snapshot[i].name, 29); row.name[29] = '\0';
             row.arrival    = snapshot[i].arrival_time;
             row.burst      = snapshot[i].burst_time;
-            row.waiting    = wt;
-            row.turnaround = tat;
+            row.waiting    = snapshot[i].waiting_time;
+            row.turnaround = snapshot[i].turnaround_time;
             gantt_table.push_back(row);
         }
 
         if (n > 0) {
-            gantt_metrics.avg_wait      = total_wait / n;
-            gantt_metrics.avg_turnaround = total_ta   / n;
-            float span = (float)(last_finish - start_time);
-            gantt_metrics.cpu_util      = (span > 0) ? (total_burst / span) * 100.0f : 0.0f;
+            SchedMetrics m = compute_sched_metrics(snapshot, n);
+            gantt_metrics.avg_wait      = m.avg_wait;
+            gantt_metrics.avg_turnaround = m.avg_turnaround;
+            gantt_metrics.cpu_util      = m.cpu_util;
             gantt_metrics.valid         = true;
         }
+    }
 
-        Fl::redraw();
+    static void submit_sched_cb(Fl_Widget*, void* v) {
+        SchedDialogData *data = (SchedDialogData*)v;
+        int alg = data->alg_choice->value();
+
         data->win->hide();
         delete data;
+
+        if (g_dashboard == nullptr) return;
+
+        PCB snapshot_buf[MAX_PROCESSES];
+        int n = 0;
+        for (int i = 0; i < process_count; i++)
+            if (process_table[i].state == READY) snapshot_buf[n++] = process_table[i];
+
+        if (n == 0) {
+            fl_alert("No processes in READY state to schedule.");
+            return;
+        }
+
+        if (alg == 1) {
+            for (int i = 0; i < n-1; i++)
+                for (int j = 0; j < n-i-1; j++)
+                    if (snapshot_buf[j].priority > snapshot_buf[j+1].priority)
+                    { PCB t = snapshot_buf[j]; snapshot_buf[j] = snapshot_buf[j+1]; snapshot_buf[j+1] = t; }
+        }
+
+        PCB *snapshot = new PCB[n];
+        memcpy(snapshot, snapshot_buf, n * sizeof(PCB));
+
+        Fl_Window *popup = new Fl_Window(550, 300, "Scheduler Running...");
+        Fl_Browser *browser = new Fl_Browser(10, 10, 530, 250);
+        browser->box(FL_NO_BOX);
+        browser->color(fl_rgb_color(0x0D, 0x11, 0x17));
+        browser->textcolor(fl_rgb_color(0xE0, 0xE0, 0xE0));
+        browser->textfont(FL_COURIER);
+        browser->textsize(13);
+
+        for (int i = 0; i < n; i++) {
+            char buf[128];
+            snprintf(buf, sizeof(buf), "  %s [PID %d]  WAITING (%d ms)",
+                     snapshot[i].name, snapshot[i].pid, snapshot[i].burst_time);
+            browser->add(buf);
+        }
+        browser->add("---");
+        popup->end();
+        popup->set_modal();
+        popup->show();
+
+        SchedRunState *s = new SchedRunState;
+        s->popup = popup;
+        s->browser = browser;
+        s->snapshot = snapshot;
+        s->n = n;
+        s->current = 0;
+        s->cur_time = 0;
+
+        Fl::add_timeout(0.5, sched_start_cb, s);
     }
 
     static void run_sched_cb(Fl_Widget*, void*) {
@@ -684,7 +946,19 @@ class MiniOSDashboard : public Fl_Window {
     }
 
 public:
+    void handle_error(const char* msg) {
+        if (event_stream) {
+            char buf[512];
+            snprintf(buf, sizeof(buf), "@b[ERROR] %s", msg);
+            event_stream->add(buf);
+            event_stream->bottomline(event_stream->size());
+        }
+        fl_alert("%s", msg);
+    }
+
     MiniOSDashboard(int W, int H) : Fl_Window(W, H, "miniOS Industrial Dashboard") {
+        g_dashboard = this;
+        set_error_handler(gui_error_callback);
         color(BG_COLOR);
 
         // Header
@@ -711,29 +985,8 @@ public:
         // Live Gantt Chart Widget
         gantt_widget = new GanttWidget(20, 70, 700, 225);
         
-        // Memory Widget
-        StyledBox *mem_box = new StyledBox(740, 70, 440, 175, "Memory Widget");
-        Fl_Scroll *mem_scroll = new Fl_Scroll(745, 105, 430, 135);
-        mem_scroll->box(FL_FLAT_BOX);
-        mem_scroll->color(SURFACE_COLOR);
-        mem_scroll->type(Fl_Scroll::VERTICAL_ALWAYS);
-        
-        MemoryBlock *curr_mem = memory_list;
-        for (int i = 0; i < 20 && curr_mem != nullptr; i++) {
-            int r = i / 5;
-            int c = i % 5;
-            char buf[32];
-            sprintf(buf, "%d KB", curr_mem->size);
-            Fl_Box *b = new Fl_Box(mem_scroll->x() + 5 + c*80, mem_scroll->y() + 5 + r*50, 75, 40, strdup(buf));
-            b->box(FL_RFLAT_BOX);
-            b->color(ACCENT_GREEN);
-            b->labelcolor(FL_WHITE);
-            b->labelsize(10);
-            b->labelfont(FL_HELVETICA_BOLD);
-            memory_blocks.push_back(b);
-            curr_mem = curr_mem->next;
-        }
-        mem_scroll->end();
+        // Memory Bar (partition-style, below Process Widget)
+        mem_bar = new MemoryBarWidget(20, 565, 700, 65);
 
         // --- BOTTOM ROW ---
         // Process Widget
@@ -780,10 +1033,11 @@ public:
         view_table_btn->callback(view_table_cb);
 
         // Event Stream
-        StyledBox *log_box = new StyledBox(20, 660, 1160, 145, "Persistent Event Stream");
-        event_stream = new Fl_Browser(35, 695, 1130, 100);
+        StyledBox *log_box = new StyledBox(20, 645, 1160, 140, "Persistent Event Stream");
+        event_stream = new Fl_Browser(35, 680, 1130, 100);
         event_stream->box(FL_NO_BOX);
         event_stream->color(fl_rgb_color(0x0D, 0x11, 0x17));
+        event_stream->selection_color(fl_rgb_color(0x0D, 0x11, 0x17));
         event_stream->textcolor(TEXT_SECONDARY);
         event_stream->textfont(FL_COURIER);
         event_stream->add("System boot sequence completed...");

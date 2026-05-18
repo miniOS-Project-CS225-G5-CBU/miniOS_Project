@@ -114,7 +114,7 @@ int main(){
                         PAUSE_SCREEN();
                     } else if(memory_menu_choice == 3){
                         CLEAR_SCREEN();
-                        get_usage_stats();
+                        display_usage_stats();
                         PAUSE_SCREEN();
                     } else if(memory_menu_choice == 4){
                         int pid_alloc;

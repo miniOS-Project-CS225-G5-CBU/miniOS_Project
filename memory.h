@@ -41,6 +41,14 @@ typedef struct MemoryBlock {
     struct MemoryBlock *next;
 } MemoryBlock;
 
+typedef struct {
+    int total_actual_used;
+    int total_free;
+    int num_processes;
+    float internal_frag;
+    float frag_percent;
+} MemoryUsageStats;
+
 //Global memory pool
 extern MemoryBlock memory_pool[MAX_BLOCKS];
 
@@ -49,7 +57,8 @@ void init_page_table(int pid); //DONE To create the mapping for a specific proce
 void init_paging(); //DONE Additional (optional)
 
 float calc_fragmentation(); //DONE
-void get_usage_stats(); //DONE
+MemoryUsageStats get_usage_stats(); //DONE
+void display_usage_stats(); // print usage stats to stdout
 void set_algorithm(allocStrategies choice); // DONE Best Fit, Worst Fit and First Fit
 int translate_addr(int pid, int virtual_addr); // DONE To simulate how the CPU would find the physical data in the 2 MB RAM pool.
 void display_memory_map(); //DONE

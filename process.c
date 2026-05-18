@@ -9,6 +9,23 @@ int process_count = 0; // Tracks the number of processes in the system
 int total_created_processes = 0; // Tracks total processes created for unique PID assignment
 int arrival_counter = 0;
 
+int find_process_by_pid(int pid) {
+    for (int i = 0; i < process_count; i++) {
+        if (process_table[i].pid == pid) return i;
+    }
+    return -1;
+}
+
+ProcessState get_process_state(int pid) {
+    int idx = find_process_by_pid(pid);
+    return idx != -1 ? process_table[idx].state : -1;
+}
+
+int get_process_memory(int pid) {
+    int idx = find_process_by_pid(pid);
+    return idx != -1 ? process_table[idx].memory_required : -1;
+}
+
 const char* state_to_string(ProcessState state) {
     switch (state) {
         case NEW: return "New";
@@ -20,12 +37,12 @@ const char* state_to_string(ProcessState state) {
     }
 }
 
-void create_process(const char* name, int priority, int burst_time, int memory_required){
+int create_process(const char* name, int priority, int burst_time, int memory_required){
     PCB new_process;
     
     if (process_count >= MAX_PROCESSES) {
-        printf(RED"Emergency table full. Cannot add more.\n"RST);
-        return;
+        error_output("Emergency table full. Cannot add more.\n");
+        return -1;
     }
     
     new_process.pid = total_created_processes + 101;
@@ -54,11 +71,13 @@ void create_process(const char* name, int priority, int burst_time, int memory_r
 
     printf(GRN"\nTask %s created successfully with PID %d. \n"RST, new_process.name, new_process.pid);
     printf("\nTotal emergencies created: %d\n", process_count);
+
+    return new_process.pid;
 }
 
 void display_process_table(){
     if (process_count == 0){
-        printf(RED"\nNo processes in the system.\n"RST);
+        error_output("\nNo processes in the system.\n");
         return;
     }
 
@@ -100,7 +119,7 @@ void change_state(int pid, ProcessState new_state) {
             return;
         }
     }
-    printf(RED"Process with PID %d not found.\n"RST, pid);
+    error_output("Process with PID %d not found.\n", pid);
 }
 
 void terminate_process(int pid) {
@@ -117,13 +136,13 @@ void terminate_process(int pid) {
     }
 
     if (target_index == -1) {
-        printf(RED"Error: No process found with PID %d.\n"RST, pid);
+        error_output("Error: No process found with PID %d.\n", pid);
         PAUSE_SCREEN();
         return;
     }
 
     if (process_table[target_index].state == TERMINATED) {
-        printf(RED"Process %d is already terminated.\n"RST, pid);
+        error_output("Process %d is already terminated.\n", pid);
         PAUSE_SCREEN();
         return;
     }
@@ -148,17 +167,17 @@ void suspend_process(int pid) {
     for (int i = 0; i < process_count; i++) {
         if (process_table[i].pid == pid) {
             if (process_table[i].state == WAITING) {
-                printf(RED"Process %d is already suspended.\n"RST, pid);
+                error_output("Process %d is already suspended.\n", pid);
                 PAUSE_SCREEN();
                 return;
             }
             if (process_table[i].state == TERMINATED) {
-                printf(RED"Process %d is TERMINATED and cannot be suspended.\n"RST, pid);
+                error_output("Process %d is TERMINATED and cannot be suspended.\n", pid);
                 PAUSE_SCREEN();
                 return;
             }
             if (process_table[i].state == NEW) {
-                printf(RED"Process %d not yet in READY queue(Memory Manager has not allocated memory).\n"RST, pid);
+                error_output("Process %d not yet in READY queue (Memory Manager has not allocated memory).\n", pid);
                 PAUSE_SCREEN();
                 return;
             }
@@ -168,7 +187,7 @@ void suspend_process(int pid) {
             return;
         }
     }
-    printf(RED"Error: Process %d not found.\n"RST, pid);
+    error_output("Error: Process %d not found.\n", pid);
     PAUSE_SCREEN();
 }
 
@@ -177,7 +196,7 @@ void resume_process(int pid) {
     for (int i = 0; i < process_count; i++) {
         if (process_table[i].pid == pid) {
             if (process_table[i].state != WAITING) {
-                printf(RED"Error: Process %d is not suspended.\n"RST, pid);
+                error_output("Error: Process %d is not suspended.\n", pid);
                 PAUSE_SCREEN();
                 return;
             }
@@ -187,6 +206,6 @@ void resume_process(int pid) {
             return;
         }
     }
-    printf(RED"Error: Process %d not found.\n"RST, pid);
+    error_output("Error: Process %d not found.\n", pid);
     PAUSE_SCREEN();
 }

@@ -23,7 +23,7 @@ void init_file_management() {
 int create_file(const char* name, int size) {
     if (size <= 0) return -4; //Check if size is valid
     if (current_disk_usage + size > MAX_DISK_SPACE) { //Check if disk space is available
-        printf(RED"Error: Disk space is full.\n"RST);
+        error_output("Error: Disk space is full.\n");
         snprintf(message, sizeof(message), "Error: Disk space is full");
         log_event(message);
         PAUSE_SCREEN();
@@ -33,7 +33,7 @@ int create_file(const char* name, int size) {
 
     for(int i = 0; i < MAX_FILES; i++){
         if(disk_storage[i].is_active && strcmp(disk_storage[i].name, name) == 0){ //Check if file already exists
-            printf(RED"File creation failed: File already exists!"RST);
+            error_output("File creation failed: File already exists!");
             snprintf(message, sizeof(message), "Error: File %s already exists", name);
             log_event(message);
             PAUSE_SCREEN();
@@ -76,7 +76,7 @@ void view_files(){
         }
     }
     if(counter == 0){
-        printf(RED"No files found on disk.\n"RST);
+        error_output("No files found on disk.\n");
     }
     printf("------------------------------------------\n");
     printf(C"Disk Usage: %d / %d KB\n"RST, current_disk_usage, MAX_DISK_SPACE / 1024);
@@ -107,7 +107,7 @@ int delete_file(const char *name){
             return 0;
         }
     }
-    printf(RED "File deletion failed: File not fount"RST);
+    error_output("File deletion failed: File not found");
     log_event(message);
     PAUSE_SCREEN();
     CLEAR_SCREEN();

@@ -34,7 +34,10 @@ extern int arrival_counter; // Global counter to assign arrival times sequential
 
 const char* state_to_string(ProcessState state);
 
-void create_process(const char* name, int priority, int burst_time, int memory_required);
+int find_process_by_pid(int pid);
+ProcessState get_process_state(int pid);
+int get_process_memory(int pid);
+int create_process(const char* name, int priority, int burst_time, int memory_required);
 void display_process_table();
 void change_state(int pid, ProcessState new_state);
 void terminate_process(int pid);
