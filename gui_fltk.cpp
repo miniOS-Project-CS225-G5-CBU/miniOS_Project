@@ -57,7 +57,7 @@ public:
     }
 };
 
-// Process Table using Fl_Browser for simplicity in multi-column look
+// Process Table using Fl_Browser for simplicity
 class ProcessBrowser : public Fl_Browser {
 public:
     ProcessBrowser(int x_pos, int y_pos, int width, int height, const char* label_str = 0) : Fl_Browser(x_pos, y_pos, width, height, label_str) {
@@ -86,11 +86,7 @@ struct CreateProcessDialogData {
     Fl_Int_Input *med_input;
 };
 
-struct AllocDialogData {
-    Fl_Window *win;
-    Fl_Int_Input *pid_input;
-    Fl_Choice *strat_choice;
-};
+
 
 // --- Live Gantt Chart Data ---
 struct GanttEntry {
@@ -423,10 +419,45 @@ extern "C" void gui_error_callback(const char* msg) {
     fl_alert("%s", msg);
 }
 
+// Memory Stats Widget — inline display replacing the old popup button
+class MemStatsWidget : public Fl_Widget {
+public:
+    MemStatsWidget(int x, int y, int w, int h)
+        : Fl_Widget(x, y, w, h, 0) {}
+
+    void draw() override {
+        fl_draw_box(FL_RFLAT_BOX, x(), y(), w(), h(), SURFACE_COLOR);
+
+        fl_color(TEXT_PRIMARY);
+        fl_font(FL_HELVETICA_BOLD, 13);
+        fl_draw("Memory Statistics", x() + 15, y() + 20);
+
+        MemoryUsageStats s = get_usage_stats();
+
+        char buf[512];
+        snprintf(buf, sizeof(buf),
+                 "Actual Used         %.2f MB\n"
+                 "Wasted (Frag)       %.2f MB\n"
+                 "Free Space          %.2f MB\n"
+                 "Active Processes    %d\n"
+                 "Fragmentation Rate  %.2f%%",
+                 (float)s.total_actual_used / 1024,
+                 s.internal_frag / 1024,
+                 (float)s.total_free / 1024,
+                 s.num_processes,
+                 s.frag_percent);
+
+        fl_color(TEXT_SECONDARY);
+        fl_font(FL_COURIER, 12);
+        fl_draw(buf, x() + 20, y() + 45, w() - 40, h() - 55, FL_ALIGN_LEFT);
+    }
+};
+
 class MiniOSDashboard : public Fl_Window {
     ProcessBrowser *proc_table;
     Fl_Browser *event_stream;
     MemoryBarWidget *mem_bar;
+    MemStatsWidget *mem_stats_widget;
     Fl_Box *res_labels[3];
     Fl_Box *system_state_label;
     GanttWidget *gantt_widget;
@@ -464,6 +495,9 @@ class MiniOSDashboard : public Fl_Window {
             system_state_label->copy_label("System State: UNSAFE");
             system_state_label->labelcolor(ACCENT_RED);
         }
+
+        // Update Memory Stats
+        mem_stats_widget->redraw();
 
         // Update Memory Bar
         mem_bar->redraw();
@@ -514,7 +548,7 @@ class MiniOSDashboard : public Fl_Window {
         
         if (prio <= 0) prio = 1;
         if (burst <= 0) burst = 1000;
-        if (mem <= 0) mem = 256;
+        if (mem <= 0) mem = 16;
         if (veh < 0) veh = 0;
         if (rad < 0) rad = 0;
         if (med < 0) med = 0;
@@ -580,118 +614,6 @@ class MiniOSDashboard : public Fl_Window {
         
         submit->callback(submit_process_cb, data);
         
-        popup->end();
-        popup->set_modal();
-        popup->show();
-    }
-
-    static void submit_alloc_cb(Fl_Widget*, void* v) {
-        AllocDialogData *data = (AllocDialogData*)v;
-        int pid = atoi(data->pid_input->value());
-        int strat = data->strat_choice->value(); // 0 = First Fit, 1 = Best Fit
-        
-        ProcessState state = get_process_state(pid);
-        if ((int)state == -1) {
-            error_output("Error: Process PID %d not found.\n", pid);
-        } else if (state != NEW) {
-            error_output("Error: Process PID %d is not in NEW state (current: %s).\n",
-                         pid, state_to_string(state));
-        } else {
-            set_algorithm((allocStrategies)strat);
-            if(alloc_memory(pid, get_process_memory(pid)) != -1){
-                init_page_table(pid);
-                change_state(pid, READY);
-            } else {
-                error_output("Error: Memory allocation failed for PID %d.\n", pid);
-            }
-        }
-        
-        data->win->hide();
-        delete data;
-    }
-
-    static void alloc_memory_cb(Fl_Widget*, void*) {
-        Fl_Window *popup = new Fl_Window(300, 150, "Allocate Memory");
-        
-        Fl_Int_Input *pid_in = new Fl_Int_Input(120, 20, 150, 30, "Process ID:");
-        
-        Fl_Choice *strat_ch = new Fl_Choice(120, 60, 150, 30, "Strategy:");
-        strat_ch->add("First Fit");
-        strat_ch->add("Best Fit");
-        strat_ch->value(0);
-        
-        Fl_Button *submit = new Fl_Button(100, 100, 100, 30, "Allocate");
-        submit->box(FL_RFLAT_BOX);
-        submit->color(ACCENT_BLUE);
-        submit->labelcolor(FL_WHITE);
-        
-        AllocDialogData *data = new AllocDialogData;
-        data->win = popup;
-        data->pid_input = pid_in;
-        data->strat_choice = strat_ch;
-        
-        submit->callback(submit_alloc_cb, data);
-        
-        popup->end();
-        popup->set_modal();
-        popup->show();
-    }
-
-    static void submit_dealloc_cb(Fl_Widget*, void* v) {
-        AllocDialogData *data = (AllocDialogData*)v;
-        int pid = atoi(data->pid_input->value());
-        
-        free_memory(pid);
-        change_state(pid, NEW);
-        
-        data->win->hide();
-        delete data;
-    }
-
-    static void dealloc_memory_cb(Fl_Widget*, void*) {
-        Fl_Window *popup = new Fl_Window(300, 110, "Deallocate Memory");
-        
-        Fl_Int_Input *pid_in = new Fl_Int_Input(120, 20, 150, 30, "Process ID:");
-        
-        Fl_Button *submit = new Fl_Button(100, 65, 100, 30, "Deallocate");
-        submit->box(FL_RFLAT_BOX);
-        submit->color(ACCENT_RED);
-        submit->labelcolor(FL_WHITE);
-        
-        AllocDialogData *data = new AllocDialogData;
-        data->win = popup;
-        data->pid_input = pid_in;
-        data->strat_choice = nullptr;
-        
-        submit->callback(submit_dealloc_cb, data);
-        
-        popup->end();
-        popup->set_modal();
-        popup->show();
-    }
-
-    static void stats_btn_cb(Fl_Widget*, void*) {
-        MemoryUsageStats s = get_usage_stats();
-
-        char buf[512];
-        sprintf(buf, "--- Memory Usage Statistics ---\n\n"
-                     "Actual Used:        %.2f MB\n"
-                     "Wasted (Frag):      %.2f MB\n"
-                     "Free Space:         %.2f MB\n"
-                     "Active Processes:   %d\n"
-                     "Fragmentation Rate: %.2f%%", 
-                     (float)s.total_actual_used/1024,
-                     s.internal_frag/1024,
-                     (float)s.total_free/1024,
-                     s.num_processes,
-                     s.frag_percent);
-                      
-        Fl_Window *popup = new Fl_Window(380, 200, "Memory Statistics");
-        Fl_Box *text = new Fl_Box(20, 20, 340, 160);
-        text->copy_label(buf);
-        text->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-        text->labelfont(FL_COURIER);
-        text->labelsize(14);
         popup->end();
         popup->set_modal();
         popup->show();
@@ -915,34 +837,44 @@ class MiniOSDashboard : public Fl_Window {
     static void resume_cb(Fl_Widget*, void*)   { make_pid_popup("Resume",    1, ACCENT_GREEN);  }
     static void terminate_cb(Fl_Widget*, void*){ make_pid_popup("Terminate", 2, ACCENT_RED);    }
 
-    static void view_table_cb(Fl_Widget*, void*) {
-        Fl_Window *popup = new Fl_Window(640, 300, "Process Table");
-        Fl_Browser *br = new Fl_Browser(10, 10, 620, 240);
-        static int widths[] = {60, 120, 90, 70, 80, 90, 0};
-        br->column_widths(widths);
-        br->column_char('\t');
-        br->textfont(FL_COURIER);
-        br->textsize(12);
-        br->add("@bPID\t@bName\t@bState\t@bPriority\t@bBurst\t@bMemory");
-        for (int i = 0; i < process_count; i++) {
-            char row[256];
-            sprintf(row, "%d\t%s\t%s\t%d\t%d ms\t%d KB",
-                process_table[i].pid,
-                process_table[i].name,
-                state_to_string(process_table[i].state),
-                process_table[i].priority,
-                process_table[i].burst_time,
-                process_table[i].memory_required);
-            br->add(row);
+    static void alloc_mem_cb(Fl_Widget*, void*) {
+        const char *pid_str = fl_input("Enter Process ID to allocate memory:");
+        if (!pid_str) return;
+        int pid = atoi(pid_str);
+        int idx = find_process_by_pid(pid);
+        if (idx == -1) {
+            fl_alert("Process %d not found.", pid);
+            return;
         }
-        if (process_count == 0)
-            br->add("No processes in table.");
-        Fl_Button *close = new Fl_Button(270, 260, 100, 30, "Close");
-        close->box(FL_RFLAT_BOX);
-        close->callback(exit_cb, popup);
-        popup->end();
-        popup->set_modal();
-        popup->show();
+        if (process_table[idx].state != NEW) {
+            fl_alert("Process %d is not in NEW state.", pid);
+            return;
+        }
+        int strat = fl_choice("Select Memory Allocation Strategy",
+                              "First Fit", "Best Fit", NULL);
+        if (strat < 0) return;
+        set_algorithm((allocStrategies)strat);
+        int result = alloc_memory(pid, process_table[idx].memory_required);
+        if (result != -1) {
+            change_state(pid, READY);
+            char log_msg[128];
+            snprintf(log_msg, sizeof(log_msg),
+                     "Allocated %d KB to PID %d (%s) -> READY",
+                     process_table[idx].memory_required, pid, process_table[idx].name);
+            log_event(log_msg);
+        } else {
+            fl_alert("Memory allocation failed for PID %d.", pid);
+        }
+    }
+
+    static void free_mem_cb(Fl_Widget*, void*) {
+        const char *pid_str = fl_input("Enter Process ID to free memory:");
+        if (!pid_str) return;
+        int pid = atoi(pid_str);
+        free_memory(pid);
+        char log_msg[128];
+        snprintf(log_msg, sizeof(log_msg), "Freed memory for PID %d", pid);
+        log_event(log_msg);
     }
 
 public:
@@ -969,7 +901,7 @@ public:
         header->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
         // Off Button
-        Fl_Button *off_btn = new Fl_Button(1120, 20, 60, 30, "Exit");
+        Fl_Button *off_btn = new Fl_Button(1120, 20, 60, 30, "\u23FB");
         off_btn->box(FL_RFLAT_BOX);
         off_btn->color(ACCENT_RED);
         off_btn->labelcolor(FL_WHITE);
@@ -984,6 +916,9 @@ public:
         // --- TOP ROW ---
         // Live Gantt Chart Widget
         gantt_widget = new GanttWidget(20, 70, 700, 225);
+
+        // Memory Stats Widget (inline, right of Gantt)
+        mem_stats_widget = new MemStatsWidget(740, 70, 440, 225);
         
         // Memory Bar (partition-style, below Process Widget)
         mem_bar = new MemoryBarWidget(20, 565, 700, 65);
@@ -994,43 +929,51 @@ public:
         proc_table = new ProcessBrowser(35, 355, 670, 185);
         
         // Resource Widget
-        StyledBox *res_box = new StyledBox(740, 265, 210, 160, "Resources");
-        res_labels[0] = new Fl_Box(755, 300, 180, 20, "Vehicles: -"); res_labels[0]->labelcolor(TEXT_SECONDARY); res_labels[0]->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
-        res_labels[1] = new Fl_Box(755, 325, 180, 20, "Radios: -"); res_labels[1]->labelcolor(TEXT_SECONDARY); res_labels[1]->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
-        res_labels[2] = new Fl_Box(755, 350, 180, 20, "Medical Kits: -"); res_labels[2]->labelcolor(TEXT_SECONDARY); res_labels[2]->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+        StyledBox *res_box = new StyledBox(740, 310, 210, 155, "Resources");
+        res_labels[0] = new Fl_Box(755, 345, 180, 20, "Vehicles: -"); res_labels[0]->labelcolor(TEXT_SECONDARY); res_labels[0]->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+        res_labels[1] = new Fl_Box(755, 370, 180, 20, "Radios: -"); res_labels[1]->labelcolor(TEXT_SECONDARY); res_labels[1]->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+        res_labels[2] = new Fl_Box(755, 395, 180, 20, "Medical Kits: -"); res_labels[2]->labelcolor(TEXT_SECONDARY); res_labels[2]->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
         
-        system_state_label = new Fl_Box(755, 385, 180, 25, "System State: SAFE");
+        system_state_label = new Fl_Box(755, 425, 180, 25, "System State: SAFE");
         system_state_label->labelfont(FL_HELVETICA_BOLD);
         system_state_label->labelcolor(ACCENT_GREEN);
         system_state_label->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
 
-        // Queue Widgets
-        StyledBox *new_q = new StyledBox(960, 265, 220, 145, "Memory Management");
-        StyledBox *ready_q = new StyledBox(960, 420, 220, 145, "Process Management");
+        // Memory Management
+        StyledBox *mem_mgmt_box = new StyledBox(740, 475, 210, 130, "Memory Management");
 
-        Fl_Button *suspend_btn = new Fl_Button(975, 460, 185, 28, "Suspend Process");
+        Fl_Button *alloc_btn = new Fl_Button(755, 510, 180, 28, "Allocate Memory");
+        alloc_btn->box(FL_RFLAT_BOX);
+        alloc_btn->color(ACCENT_GREEN);
+        alloc_btn->labelcolor(FL_WHITE);
+        alloc_btn->callback(alloc_mem_cb);
+
+        Fl_Button *free_btn = new Fl_Button(755, 548, 180, 28, "Free Memory");
+        free_btn->box(FL_RFLAT_BOX);
+        free_btn->color(ACCENT_RED);
+        free_btn->labelcolor(FL_WHITE);
+        free_btn->callback(free_mem_cb);
+
+        // Queue Widgets
+        StyledBox *ready_q = new StyledBox(960, 310, 220, 145, "Process Management");
+
+        Fl_Button *suspend_btn = new Fl_Button(975, 350, 185, 28, "Suspend Process");
         suspend_btn->box(FL_RFLAT_BOX);
         suspend_btn->color(ACCENT_ORANGE);
         suspend_btn->labelcolor(FL_WHITE);
         suspend_btn->callback(suspend_cb);
 
-        Fl_Button *resume_btn = new Fl_Button(975, 495, 185, 28, "Resume Process");
+        Fl_Button *resume_btn = new Fl_Button(975, 385, 185, 28, "Resume Process");
         resume_btn->box(FL_RFLAT_BOX);
         resume_btn->color(ACCENT_GREEN);
         resume_btn->labelcolor(FL_WHITE);
         resume_btn->callback(resume_cb);
 
-        Fl_Button *terminate_btn = new Fl_Button(975, 530, 185, 28, "Terminate Process");
+        Fl_Button *terminate_btn = new Fl_Button(975, 420, 185, 28, "Terminate Process");
         terminate_btn->box(FL_RFLAT_BOX);
         terminate_btn->color(ACCENT_RED);
         terminate_btn->labelcolor(FL_WHITE);
         terminate_btn->callback(terminate_cb);
-
-        Fl_Button *view_table_btn = new Fl_Button(975, 570, 185, 25, "View Process Table");
-        view_table_btn->box(FL_RFLAT_BOX);
-        view_table_btn->color(SURFACE_COLOR);
-        view_table_btn->labelcolor(TEXT_SECONDARY);
-        view_table_btn->callback(view_table_cb);
 
         // Event Stream
         StyledBox *log_box = new StyledBox(20, 645, 1160, 140, "Persistent Event Stream");
@@ -1049,23 +992,6 @@ public:
         create_btn->labelcolor(FL_WHITE);
         create_btn->callback(create_process_cb);
 
-        Fl_Button *assign_btn = new Fl_Button(1005, 295, 130, 30, "Allocate Memory");
-        assign_btn->box(FL_RFLAT_BOX);
-        assign_btn->color(ACCENT_BLUE);
-        assign_btn->labelcolor(FL_WHITE);
-        assign_btn->callback(alloc_memory_cb);
-
-        Fl_Button *dealloc_btn = new Fl_Button(1005, 330, 130, 30, "Deallocate");
-        dealloc_btn->box(FL_RFLAT_BOX);
-        dealloc_btn->color(ACCENT_RED);
-        dealloc_btn->labelcolor(FL_WHITE);
-        dealloc_btn->callback(dealloc_memory_cb);
-
-        Fl_Button *stats_btn = new Fl_Button(1005, 365, 130, 30, "View Stats");
-        stats_btn->box(FL_RFLAT_BOX);
-        stats_btn->color(ACCENT_BLUE);
-        stats_btn->labelcolor(FL_WHITE);
-        stats_btn->callback(stats_btn_cb);
 
         resizable(this);
         end();
