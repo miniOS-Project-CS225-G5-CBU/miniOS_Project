@@ -2,13 +2,12 @@
 #include <stdio.h>
 #include "menus.h"             // Menu display and input validation
 #include "deadlock.h"          // Deadlock detection (Banker's Algorithm)
-#include "file_management.h"   // Simulated File System
 #include "scheduler.h"         // CPU Scheduling Algorithms
 #include "process.h"           // PCB and Process control
 #include "file_log.h"          // Event logging system
 #include "memory.h"            // Memory allocation and paging
 
-// Compile Code: gcc main.c process.c deadlock.c scheduler.c memory.c file_log.c file_management.c ui_comp.c -o os
+// Compile Code: gcc main.c process.c deadlock.c scheduler.c memory.c file_log.c ui_comp.c -o os
 
 int main(){
     int pid;    // Temporary storage for Process ID input
@@ -174,19 +173,13 @@ int main(){
                             }
                             if (proc_index == -1){ 
                                 printf("PID %d not found.\n", d_pid); 
+                                char log_msg[100];
+                                sprintf(log_msg, "Resource request failed | PID: %d | Reason: Process not found", d_pid);
+                                log_event(log_msg);
                                 PAUSE_SCREEN();
                                 CLEAR_SCREEN();
                                 break; 
-                            }
-                            // if (proc_index == -1){
-                            //     printf(RED"Error: Process PID %d not found.\n"RST, d_pid);
-                            //     char log_msg[100];
-                            //     sprintf(log_msg, "Resource request failed | PID: %d | Reason: Process not found", d_pid);
-                            //     log_event(log_msg);
-                            //     PAUSE_SCREEN();
-                            //     CLEAR_SCREEN();
-                            //     continue;
-                            // }                     
+                            }              
 
                             // 2. Initialize max need if needed
                             int max_set = 0;
@@ -240,7 +233,7 @@ int main(){
                 return 0;
             }
             default: 
-                printf("Unknown Value.\n");
+                printf("Error.\n");
                 PAUSE_SCREEN();
                 break;          
         }
