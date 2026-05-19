@@ -7,6 +7,7 @@
 #include "memory.h"
 #include "deadlock.h"
 
+/* Output callback */
 static void (*output_callback)(const char*) = NULL;
 
 void set_scheduler_output_callback(void (*callback)(const char*)) {
@@ -21,17 +22,21 @@ static void output(const char* msg) {
     }
 }
 
+/* ============================================================
+ * GANTT CHART DISPLAY
+ * ============================================================ */
+
+/* Display a formatted Gantt chart */
 void print_gantt_chart(PCB sorted[], int n) {
     if (n == 0) return;
     
     char line[256];
     char chart_output[4096] = {0};
+    const int BOX_WIDTH = 16;  /* Width of each process box */
     
     sprintf(chart_output, "\n==================== GANTT CHART ====================\n");
     
-    const int BOX_WIDTH = 16;
-    
-    // Top border
+    /* Top border */
     strcat(chart_output, " ");
     for (int i = 0; i < n; i++) {
         for (int j = 0; j < BOX_WIDTH; j++) strcat(chart_output, "-");
@@ -39,7 +44,7 @@ void print_gantt_chart(PCB sorted[], int n) {
     }
     strcat(chart_output, "\n");
     
-    // Process names (centered)
+    /* Process names (centered in boxes) */
     strcat(chart_output, "|");
     for (int i = 0; i < n; i++) {
         int len = strlen(sorted[i].name);
@@ -53,7 +58,7 @@ void print_gantt_chart(PCB sorted[], int n) {
     }
     strcat(chart_output, "\n");
     
-    // Bottom border
+    /* Bottom border */
     strcat(chart_output, " ");
     for (int i = 0; i < n; i++) {
         for (int j = 0; j < BOX_WIDTH; j++) strcat(chart_output, "-");
@@ -61,7 +66,7 @@ void print_gantt_chart(PCB sorted[], int n) {
     }
     strcat(chart_output, "\n");
     
-    // Time markers
+    /* Time markers */
     int current_time = sorted[0].arrival_time;
     sprintf(line, "%d", current_time);
     strcat(chart_output, line);
@@ -77,11 +82,16 @@ void print_gantt_chart(PCB sorted[], int n) {
         sprintf(line, "%d", current_time);
         strcat(chart_output, line);
     }
-    strcat(chart_output, "\n=====================================================\n");
     
+    strcat(chart_output, "\n=====================================================\n");
     output(chart_output);
 }
 
+/* ============================================================
+ * SCHEDULING TABLE DISPLAY
+ * ============================================================ */
+
+/* Display table with waiting and turnaround times */
 void display_scheduling_table(PCB sorted[], int n) {
     char table_output[4096] = {0};
     char line[256];
@@ -104,6 +114,11 @@ void display_scheduling_table(PCB sorted[], int n) {
     output(table_output);
 }
 
+/* ============================================================
+ * PERFORMANCE METRICS
+ * ============================================================ */
+
+/* Calculate and display scheduling metrics */
 void display_metrics(PCB sorted[], int n) {
     float total_waiting_time = 0;
     float total_turnaround_time = 0;
@@ -137,13 +152,21 @@ void display_metrics(PCB sorted[], int n) {
     output(metrics_output);
 }
 
+/* ============================================================
+ * FCFS SCHEDULING
+ * ============================================================ */
+
+/* Run First-Come, First-Served scheduling */
 void run_fcfs() {
     PCB ready_processes[MAX_PROCESSES];
     int n = 0;
     
+    /* Collect all READY processes that have resources allocated */
     for (int i = 0; i < process_count; i++) {
         if (process_table[i].state == READY) {
             int proc_idx = process_table[i].pid - 101;
+            
+            /* Check if process has any resources allocated */
             int has_resources = 0;
             for (int j = 0; j < NUM_RESOURCES; j++) {
                 if (allocation[proc_idx][j] > 0) {
@@ -168,7 +191,7 @@ void run_fcfs() {
         return;
     }
     
-    // Sort by arrival time
+    /* Sort by arrival time (FCFS order) */
     for (int i = 0; i < n-1; i++) {
         for (int j = 0; j < n-i-1; j++) {
             if (ready_processes[j].arrival_time > ready_processes[j+1].arrival_time) {
@@ -189,27 +212,34 @@ void run_fcfs() {
     }
     output("\n");
     
+    /* Execute processes in order */
     int current_time = 0;
     for (int i = 0; i < n; i++) {
+        /* If CPU idle, jump to next arrival time */
         if (current_time < ready_processes[i].arrival_time) {
             current_time = ready_processes[i].arrival_time;
         }
         
+        /* Calculate waiting and turnaround times */
         ready_processes[i].waiting_time = current_time - ready_processes[i].arrival_time;
         if (ready_processes[i].waiting_time < 0) ready_processes[i].waiting_time = 0;
         ready_processes[i].turnaround_time = ready_processes[i].waiting_time + ready_processes[i].burst_time;
         
+        /* Execute process */
         change_state(ready_processes[i].pid, RUNNING);
         char msg[100];
         sprintf(msg, "Executing %s for %d ms...\n", ready_processes[i].name, ready_processes[i].burst_time);
         output(msg);
-        sleep(1);
+        sleep(1);  /* Simulate execution delay */
         
         current_time += ready_processes[i].burst_time;
         change_state(ready_processes[i].pid, TERMINATED);
+        
+        /* Clean up resources */
         free_memory_silent(ready_processes[i].pid);
         release_resources(ready_processes[i].pid);
         
+        /* Remove process from table */
         for (int k = 0; k < process_count; k++) {
             if (process_table[k].pid == ready_processes[i].pid) {
                 process_table[k].waiting_time = ready_processes[i].waiting_time;
@@ -222,12 +252,14 @@ void run_fcfs() {
             }
         }
         
+        /* Log completion */
         char log_msg[100];
         sprintf(log_msg, "FCFS: %s executed | Waiting: %dms | Turnaround: %dms",
                 ready_processes[i].name, ready_processes[i].waiting_time, ready_processes[i].turnaround_time);
         log_event(log_msg);
     }
     
+    /* Display results */
     print_gantt_chart(ready_processes, n);
     display_scheduling_table(ready_processes, n);
     display_metrics(ready_processes, n);
@@ -235,13 +267,20 @@ void run_fcfs() {
     log_event("FCFS scheduling completed.");
 }
 
+/* ============================================================
+ * PRIORITY SCHEDULING
+ * ============================================================ */
+
+/* Run Priority scheduling (lower number = higher priority) */
 void run_priority() {
     PCB ready_processes[MAX_PROCESSES];
     int n = 0;
     
+    /* Collect all READY processes that have resources allocated */
     for (int i = 0; i < process_count; i++) {
         if (process_table[i].state == READY) {
             int proc_idx = process_table[i].pid - 101;
+            
             int has_resources = 0;
             for (int j = 0; j < NUM_RESOURCES; j++) {
                 if (allocation[proc_idx][j] > 0) {
@@ -266,7 +305,7 @@ void run_priority() {
         return;
     }
     
-    // Sort by priority (lower number = higher priority)
+    /* Sort by priority (lower = higher priority), then by arrival time */
     for (int i = 0; i < n-1; i++) {
         for (int j = 0; j < n-i-1; j++) {
             if (ready_processes[j].priority > ready_processes[j+1].priority ||
@@ -290,6 +329,7 @@ void run_priority() {
     }
     output("\n");
     
+    /* Execute processes in priority order */
     int current_time = 0;
     for (int i = 0; i < n; i++) {
         if (current_time < ready_processes[i].arrival_time) {
@@ -312,6 +352,7 @@ void run_priority() {
         free_memory_silent(ready_processes[i].pid);
         release_resources(ready_processes[i].pid);
         
+        /* Remove from process table */
         for (int k = 0; k < process_count; k++) {
             if (process_table[k].pid == ready_processes[i].pid) {
                 process_table[k].waiting_time = ready_processes[i].waiting_time;

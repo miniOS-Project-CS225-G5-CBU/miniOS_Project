@@ -4,17 +4,20 @@
 #include "file_log.h"
 #include "process.h"
 
-// ============================================================
-// Global resource tracking arrays
-// ============================================================
-char resource_names[NUM_RESOURCES][20] = {"Vehicles", "Radios", "Medical Kits"};
-int  available[NUM_RESOURCES];
-int  allocation[MAX_PROCESSES][NUM_RESOURCES];
-int  max_need[MAX_PROCESSES][NUM_RESOURCES];
+/* ============================================================
+ * GLOBAL VARIABLES
+ * ============================================================ */
 
-// ============================================================
-// INIT RESOURCES
-// ============================================================
+char resource_names[NUM_RESOURCES][20] = {"Vehicles", "Radios", "Medical Kits"};
+int available[NUM_RESOURCES];
+int allocation[MAX_PROCESSES][NUM_RESOURCES];
+int max_need[MAX_PROCESSES][NUM_RESOURCES];
+
+/* ============================================================
+ * INITIALIZATION
+ * ============================================================ */
+
+/* Initialize resource pool: Vehicles=5, Radios=3, Medical Kits=4 */
 void init_resources() {
     int initial[NUM_RESOURCES] = {5, 3, 4};
 
@@ -35,19 +38,20 @@ void init_resources() {
            available[0], available[1], available[2]);
 }
 
-// ============================================================
-// IS SAFE STATE
-// Banker's Algorithm safety check
-// Returns 1 if safe, 0 if unsafe
-// ============================================================
+/* ============================================================
+ * SAFETY ALGORITHM (Banker's Algorithm)
+ * ============================================================ */
+
+/* Check if current allocation state is safe - returns 1 if safe, 0 if unsafe */
 int is_safe_state() {
     int work[NUM_RESOURCES];
     int finish[MAX_PROCESSES];
 
+    /* Initialize work = available, finish = false */
     for (int i = 0; i < NUM_RESOURCES; i++) work[i] = available[i];
     for (int i = 0; i < MAX_PROCESSES; i++) finish[i] = 0;
 
-    // calculate need
+    /* Calculate need = max_need - allocation */
     int need[MAX_PROCESSES][NUM_RESOURCES];
     for (int i = 0; i < MAX_PROCESSES; i++) {
         for (int j = 0; j < NUM_RESOURCES; j++) {
@@ -55,7 +59,7 @@ int is_safe_state() {
         }
     }
 
-    // mark empty slots as already finished so safety loop skips them
+    /* Mark empty process slots as finished so safety loop skips them */
     for (int i = 0; i < MAX_PROCESSES; i++) {
         int found = 0;
         for (int k = 0; k < process_count; k++) {
@@ -67,7 +71,7 @@ int is_safe_state() {
         if (!found) finish[i] = 1;
     }
 
-    // safety algorithm loop
+    /* Safety algorithm - find processes that can finish */
     int found;
     do {
         found = 0;
@@ -91,21 +95,22 @@ int is_safe_state() {
         }
     } while (found);
 
-    // check if all processes finished
+    /* If any process didn't finish, system is unsafe */
     for (int i = 0; i < MAX_PROCESSES; i++) {
         if (finish[i] == 0) return 0;
     }
     return 1;
 }
 
-// ============================================================
-// REQUEST RESOURCES
-// ============================================================
+/* ============================================================
+ * RESOURCE REQUEST HANDLING
+ * ============================================================ */
+
+/* Request resources using Banker's Algorithm - validates and checks safety */
 void request_resources(int pid, int request[]) {
-    // derive index directly from PID
     int proc_index = pid - 101;
 
-    // validate range
+    /* Validate PID range */
     if (proc_index < 0 || proc_index >= MAX_PROCESSES) {
         printf("Error: PID %d is out of bounds.\n", pid);
         char log_msg[100];
@@ -116,7 +121,7 @@ void request_resources(int pid, int request[]) {
         return;
     }
 
-    // verify process exists in process_table
+    /* Verify process exists in process table */
     int exists = 0;
     for (int i = 0; i < process_count; i++) {
         if (process_table[i].pid == pid) {
@@ -135,7 +140,7 @@ void request_resources(int pid, int request[]) {
         return;
     }
 
-    // check if max need has been declared yet
+    /* Check if max need has been declared - if not, prompt user */
     int max_set = 0;
     for (int j = 0; j < NUM_RESOURCES; j++) {
         if (max_need[proc_index][j] > 0) {
@@ -144,7 +149,6 @@ void request_resources(int pid, int request[]) {
         }
     }
 
-    // if not set yet prompt user to declare it
     if (!max_set) {
         printf("\nProcess PID %d has not declared its maximum resource need yet.\n", pid);
         printf("Declare the maximum units this process will EVER need:\n");
@@ -154,19 +158,18 @@ void request_resources(int pid, int request[]) {
         }
     }
 
-    // calculate need = max_need - allocation
+    /* Calculate remaining need = max_need - allocation */
     int need[NUM_RESOURCES];
     for (int j = 0; j < NUM_RESOURCES; j++) {
         need[j] = max_need[proc_index][j] - allocation[proc_index][j];
     }
 
-    // step 1 — check if request exceeds need
+    /* Rule 1: Request cannot exceed declared maximum need */
     for (int j = 0; j < NUM_RESOURCES; j++) {
         if (request[j] > need[j]) {
             printf("Error: Request exceeds maximum need for %s.\n", resource_names[j]);
             char log_msg[150];
-            sprintf(log_msg,
-                    "Resource request failed | PID: %d | Reason: Exceeds max need for %s",
+            sprintf(log_msg, "Resource request failed | PID: %d | Reason: Exceeds max need for %s",
                     pid, resource_names[j]);
             log_event(log_msg);
             PAUSE_SCREEN();
@@ -175,13 +178,12 @@ void request_resources(int pid, int request[]) {
         }
     }
 
-    // step 2 — check if request exceeds available
+    /* Rule 2: Request cannot exceed currently available resources */
     for (int j = 0; j < NUM_RESOURCES; j++) {
         if (request[j] > available[j]) {
             printf("Error: Not enough %s available. Process must wait.\n", resource_names[j]);
             char log_msg[150];
-            sprintf(log_msg,
-                    "Resource request failed | PID: %d | Reason: Not enough %s available",
+            sprintf(log_msg, "Resource request failed | PID: %d | Reason: Not enough %s available",
                     pid, resource_names[j]);
             log_event(log_msg);
             PAUSE_SCREEN();
@@ -190,32 +192,29 @@ void request_resources(int pid, int request[]) {
         }
     }
 
-    // step 3 — pretend to grant
+    /* Pretend to allocate the resources */
     for (int j = 0; j < NUM_RESOURCES; j++) {
         available[j]              -= request[j];
         allocation[proc_index][j] += request[j];
     }
 
-    // step 4 — run safety check
+    /* Check if pretend state is safe */
     if (is_safe_state()) {
         char log_msg[150];
-        sprintf(log_msg,
-                "Resource request granted | PID: %d | Vehicles: %d | Radios: %d | Kits: %d",
+        sprintf(log_msg, "Resource request granted | PID: %d | Vehicles: %d | Radios: %d | Kits: %d",
                 pid, request[0], request[1], request[2]);
         log_event(log_msg);
         printf("Request granted. System is in a safe state.\n");
         PAUSE_SCREEN();
         CLEAR_SCREEN();
     } else {
-        // roll back
+        /* Unsafe - rollback the pretend allocation */
         for (int j = 0; j < NUM_RESOURCES; j++) {
             available[j]              += request[j];
             allocation[proc_index][j] -= request[j];
         }
         char log_msg[150];
-        sprintf(log_msg,
-                "Resource request denied | PID: %d | Reason: Would cause deadlock",
-                pid);
+        sprintf(log_msg, "Resource request denied | PID: %d | Reason: Would cause deadlock", pid);
         log_event(log_msg);
         printf("Request denied — granting this would cause a deadlock.\n");
         printf("Process PID %d must wait.\n", pid);
@@ -223,42 +222,44 @@ void request_resources(int pid, int request[]) {
         CLEAR_SCREEN();
     }
 }
-// ============================================================
-// DISPLAY RESOURCE TABLE
-// ===========================================================
-void release_resources(int pid){
-    int proc_index = pid - 101;
-    if(proc_index < 0 || proc_index >= MAX_PROCESSES) return;
 
-    // check if this process is holding anything
+/* ============================================================
+ * RESOURCE RELEASE
+ * ============================================================ */
+
+/* Release all resources held by a process back to available pool */
+void release_resources(int pid) {
+    int proc_index = pid - 101;
+    if (proc_index < 0 || proc_index >= MAX_PROCESSES) return;
+
+    /* Check if process is holding any resources */
     int holding = 0;
-    for (int j = 0; j < NUM_RESOURCES; j++){
-        if (allocation[proc_index][j] > 0){
+    for (int j = 0; j < NUM_RESOURCES; j++) {
+        if (allocation[proc_index][j] > 0) {
             holding = 1;
             break;
         }
     }
-    if(!holding) return; // process had no resources - nothing to release
+    if (!holding) return;  /* No resources to release */
 
-    // release all resources back to available
-    for(int j = 0; j < NUM_RESOURCES; j++){
+    /* Return all resources to available pool */
+    for (int j = 0; j < NUM_RESOURCES; j++) {
         available[j] += allocation[proc_index][j];
         allocation[proc_index][j] = 0;
         max_need[proc_index][j] = 0;
     }
+    
     char log_msg[150];
-    sprintf(log_msg, "Resources Released | PID: %d | Vehicles: %d | Radios: %d | Medical Kits: %d returned to available",
-                    pid,
-                    allocation[proc_index][0],
-                    allocation[proc_index][1],
-                    allocation[proc_index][2]);
+    sprintf(log_msg, "Resources Released | PID: %d returned to available pool", pid);
     log_event(log_msg);
-
     printf("Resources released from PID %d back to available pool.\n", pid);
 }
-// ============================================================
-// DISPLAY RESOURCE TABLE
-// ============================================================
+
+/* ============================================================
+ * DISPLAY FUNCTIONS
+ * ============================================================ */
+
+/* Display complete resource allocation table */
 void display_resource_table() {
     if (process_count == 0) {
         printf("No processes in the system.\n");
@@ -267,11 +268,12 @@ void display_resource_table() {
 
     printf("\n==================== RESOURCE ALLOCATION TABLE ====================\n");
 
-    // allocation table
+    /* Allocation table - what each process currently holds */
     printf("\n-- Allocation (currently holding) --\n");
     printf("%-15s", "Process");
     for (int j = 0; j < NUM_RESOURCES; j++) printf("%-15s", resource_names[j]);
     printf("\n");
+    
     for (int i = 0; i < process_count; i++) {
         int idx = process_table[i].pid - 101;
         printf("%-15s", process_table[i].name);
@@ -281,11 +283,12 @@ void display_resource_table() {
         printf("\n");
     }
 
-    // max need table
+    /* Max Need table - maximum claim per process */
     printf("\n-- Maximum Need --\n");
     printf("%-15s", "Process");
     for (int j = 0; j < NUM_RESOURCES; j++) printf("%-15s", resource_names[j]);
     printf("\n");
+    
     for (int i = 0; i < process_count; i++) {
         int idx = process_table[i].pid - 101;
         printf("%-15s", process_table[i].name);
@@ -295,11 +298,12 @@ void display_resource_table() {
         printf("\n");
     }
 
-    // remaining need table
+    /* Remaining Need table - what each process still needs */
     printf("\n-- Remaining Need (Max - Allocated) --\n");
     printf("%-15s", "Process");
     for (int j = 0; j < NUM_RESOURCES; j++) printf("%-15s", resource_names[j]);
     printf("\n");
+    
     for (int i = 0; i < process_count; i++) {
         int idx = process_table[i].pid - 101;
         printf("%-15s", process_table[i].name);
@@ -309,13 +313,12 @@ void display_resource_table() {
         printf("\n");
     }
 
-    // available row
+    /* Available resources and system state */
     printf("\n-- Available Resources --\n");
     printf("%-15s", "Available");
     for (int j = 0; j < NUM_RESOURCES; j++) printf("%-15d", available[j]);
     printf("\n");
 
-    // system state
     printf("\n--------------------------------------------------------------------\n");
     if (is_safe_state()) {
         printf("System State: SAFE\n");

@@ -3,42 +3,74 @@
 
 #include <stdio.h>
 #include <string.h>
-#include <stdlib.h> // For system clear function
+#include <stdlib.h>
 #include <time.h>
 #include <unistd.h>
-// #include <sys/_types/_pid_t.h>
 
-#define MAX_PROCESSES 10    // Maximum number of processes in the system
+/* ============================================================
+ * CONSTANTS
+ * ============================================================ */
 
+#define MAX_PROCESSES 10     /* Maximum number of processes in the system */
 
-typedef enum{NEW, READY, RUNNING, WAITING, TERMINATED}ProcessState;
+/* ============================================================
+ * TYPE DEFINITIONS
+ * ============================================================ */
 
-typedef struct              // Process Control Block (PCB) structure
-{
-    int pid;
-    char name[30];
-    int priority;
-    int burst_time;
-    int arrival_time;
-    int waiting_time;
-    int turnaround_time;
-    int memory_required;
-    ProcessState state;
+/* Process lifecycle states */
+typedef enum {
+    NEW,        /* Newly created, no memory allocated */
+    READY,      /* Memory allocated, ready for CPU */
+    RUNNING,    /* Currently executing */
+    WAITING,    /* Suspended, waiting for event */
+    TERMINATED  /* Finished, ready for removal */
+} ProcessState;
+
+/* Process Control Block (PCB) - stores all process information */
+typedef struct {
+    int pid;                 /* Process ID (101-110) */
+    char name[30];           /* Process name (AMBULANCE, POLICE UNIT, FIRE BRIGADE) */
+    int priority;            /* Scheduling priority (1=highest, 3=lowest) */
+    int burst_time;          /* CPU burst time in milliseconds */
+    int arrival_time;        /* Time when process entered ready queue */
+    int waiting_time;        /* Total time spent waiting for CPU */
+    int turnaround_time;     /* Total time from arrival to completion */
+    int memory_required;     /* Memory needed in KB */
+    ProcessState state;      /* Current process state */
 } PCB;
 
-extern PCB process_table[MAX_PROCESSES]; // Array to store process control blocks
-extern int process_count;   // Tracks the number of processes in the system
-extern int total_created_processes; // Tracks total processes created for unique PID assignment 
-extern int arrival_counter; // Global counter to assign arrival times sequentially
+/* ============================================================
+ * GLOBAL VARIABLES
+ * ============================================================ */
 
+extern PCB process_table[MAX_PROCESSES];  /* Array of all processes */
+extern int process_count;                  /* Number of active processes */
+extern int total_created_processes;        /* Counter for unique PID assignment */
+extern int arrival_counter;                /* Auto-incrementing arrival time */
 
+/* ============================================================
+ * FUNCTION PROTOTYPES
+ * ============================================================ */
+
+/* Convert ProcessState enum to readable string */
 const char* state_to_string(ProcessState state);
 
-void create_process();
-void display_process_table();
+/* Create a new process with user input */
+void create_process(void);
+
+/* Display all processes in the process table */
+void display_process_table(void);
+
+/* Change a process's state and log the transition */
 void change_state(int pid, ProcessState new_state);
+
+/* Terminate a process and free its resources */
 void terminate_process(int pid);
+
+/* Suspend a process (move to WAITING state) */
 void suspend_process(int pid);
+
+/* Resume a suspended process (move to READY state) */
 void resume_process(int pid);
 
 #endif

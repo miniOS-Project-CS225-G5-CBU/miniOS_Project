@@ -1,4 +1,16 @@
-// #include "process.h"
+/* ============================================================
+ * EMERGENCY RESPONSE CENTRE OS SIMULATOR - MAIN ENTRY POINT
+ * 
+ * Complete OS simulator with:
+ * - Process management (create, suspend, resume, terminate)
+ * - Memory management with paging (First Fit/Best Fit)
+ * - Deadlock detection/prevention (Banker's Algorithm)
+ * - CPU Scheduling (FCFS and Priority)
+ * - File-based logging system
+ * 
+ * Compile: gcc main.c process.c deadlock.c scheduler.c memory.c file_log.c ui_comp.c -o os
+ * ============================================================ */
+
 #include <stdio.h>
 #include "menus.h"             // Menu display and input validation
 #include "deadlock.h"          // Deadlock detection (Banker's Algorithm)
@@ -229,7 +241,7 @@ int main(){
                 break;
             }
             case 6: { // --- Exit Sequence ---
-                dbzSpinnerLoading(); // Display "Shutting down" animation and exit
+                // dbzSpinnerLoading(); // Display "Shutting down" animation and exit
                 return 0;
             }
             default: 

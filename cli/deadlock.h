@@ -1,29 +1,41 @@
 #ifndef DEADLOCK_H
 #define DEADLOCK_H
+
 #include "process.h"
 
-#define NUM_RESOURCES 3 // Example: 3 types of resources vehicles, radios, medical kits
-#define MAX_INSTANCES 5   // Max instances per resource type
+/* ============================================================
+ * CONSTANTS
+ * ============================================================ */
 
-//Resource names for display purposes
-extern char resource_names[NUM_RESOURCES][20];
+#define NUM_RESOURCES 3     /* Vehicle, Radios, Medical Kits */
+#define MAX_INSTANCES 5      /* Max instances per resource type */
 
-// Available units of each resource type
-extern int available_resources[NUM_RESOURCES];
+/* ============================================================
+ * GLOBAL VARIABLES
+ * ============================================================ */
 
-// How much each process has currently been allocated
-// allocation[pid][resource_type] = units allocated
-extern int allocation[MAX_PROCESSES][NUM_RESOURCES];
+extern char resource_names[NUM_RESOURCES][20];      /* Display names */
+extern int available_resources[NUM_RESOURCES];      /* Currently available */
+extern int allocation[MAX_PROCESSES][NUM_RESOURCES]; /* Currently allocated */
+extern int max_need[MAX_PROCESSES][NUM_RESOURCES];   /* Maximum claim */
 
-// Maximum units each process may need
-// max_need[pid][resource_type] = max units process may request
-extern int max_need[MAX_PROCESSES][NUM_RESOURCES];
+/* ============================================================
+ * FUNCTION PROTOTYPES
+ * ============================================================ */
 
-// Function prototypes
-void init_resources();
+/* Initialize all resources to starting values (Vehicles=5, Radios=3, Kits=4) */
+void init_resources(void);
+
+/* Request resources using Banker's Algorithm (includes safety check) */
 void request_resources(int pid, int request[]);
+
+/* Release all resources held by a process */
 void release_resources(int pid);
-int is_safe_state();
-void display_resource_table();
+
+/* Check if current system state is safe (1=safe, 0=deadlock risk) */
+int is_safe_state(void);
+
+/* Display resource allocation table (Allocation, Max Need, Remaining Need) */
+void display_resource_table(void);
 
 #endif
