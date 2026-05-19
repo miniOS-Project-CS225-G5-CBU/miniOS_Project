@@ -33,6 +33,7 @@ typedef struct {
     GtkWidget *process_tree;
     GtkWidget *resource_text;
     GtkWidget *memory_text;
+    GtkWidget *memory_canvas;
     GtkWidget *log_text;
     GtkWidget *sched_output;
 } AppWidgets;
@@ -800,6 +801,169 @@ void on_memory_stats(GtkWidget *widget, gpointer data) {
     append_output("Memory statistics calculated - Check memory map for details");
 }
 
+// Draw memory visualization
+gboolean draw_memory_map(GtkWidget *widget, cairo_t *cr, gpointer data) {
+    int width = gtk_widget_get_allocated_width(widget);
+    int height = gtk_widget_get_allocated_height(widget);
+    int bar_height = height - 40;
+    int y_start = 20;
+    
+    // Calculate total memory size
+    int total_memory = 0;
+    MemoryBlock *current = memory_list;
+    while (current != NULL) {
+        total_memory += current->size;
+        current = current->next;
+    }
+    
+    if (total_memory == 0) return FALSE;
+    
+    // Draw background
+    cairo_set_source_rgb(cr, 0.95, 0.95, 0.95);
+    cairo_rectangle(cr, 10, y_start, width - 20, bar_height);
+    cairo_fill(cr);
+    
+    // Draw border
+    cairo_set_source_rgb(cr, 0.5, 0.5, 0.5);
+    cairo_set_line_width(cr, 1);
+    cairo_rectangle(cr, 10, y_start, width - 20, bar_height);
+    cairo_stroke(cr);
+    
+    // Draw memory blocks
+    int x_offset = 10;
+    current = memory_list;
+    int block_count = 0;
+    
+    while (current != NULL && x_offset < width - 10) {
+        int block_width = ((float)current->size / total_memory) * (width - 20);
+        if (block_width < 2) block_width = 2;
+        
+        // Choose color based on status
+        if (current->is_free) {
+            // Free memory - light green
+            cairo_set_source_rgb(cr, 0.6, 0.8, 0.6);
+        } else {
+            // Used memory - different colors based on process name
+            int pid = current->pid;
+            if (pid >= 101) {
+                // Find process name
+                char *process_name = "UNKNOWN";
+                for (int i = 0; i < process_count; i++) {
+                    if (process_table[i].pid == pid) {
+                        process_name = process_table[i].name;
+                        break;
+                    }
+                }
+                // Color based on process type
+                if (strcmp(process_name, "AMBULANCE") == 0) {
+                    cairo_set_source_rgb(cr, 0.9, 0.3, 0.3);  // Red
+                } else if (strcmp(process_name, "POLICE UNIT") == 0) {
+                    cairo_set_source_rgb(cr, 0.2, 0.4, 0.8);  // Blue
+                } else if (strcmp(process_name, "FIRE BRIGADE") == 0) {
+                    cairo_set_source_rgb(cr, 0.9, 0.6, 0.1);  // Orange
+                } else {
+                    cairo_set_source_rgb(cr, 0.5, 0.5, 0.5);  // Gray
+                }
+            } else {
+                cairo_set_source_rgb(cr, 0.5, 0.5, 0.5);
+            }
+        }
+        
+        // Draw block
+        cairo_rectangle(cr, x_offset, y_start, block_width, bar_height);
+        cairo_fill(cr);
+        
+        // Draw border
+        cairo_set_source_rgb(cr, 0.3, 0.3, 0.3);
+        cairo_rectangle(cr, x_offset, y_start, block_width, bar_height);
+        cairo_stroke(cr);
+        
+        // Draw size label for larger blocks
+        if (block_width > 40) {
+            char size_label[32];
+            sprintf(size_label, "%d KB", current->size);
+            cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
+            cairo_set_font_size(cr, 10);
+            cairo_set_source_rgb(cr, 0, 0, 0);
+            
+            cairo_text_extents_t extents;
+            cairo_text_extents(cr, size_label, &extents);
+            
+            double text_x = x_offset + (block_width - extents.width) / 2;
+            double text_y = y_start + (bar_height + extents.height) / 2;
+            
+            cairo_move_to(cr, text_x, text_y);
+            cairo_show_text(cr, size_label);
+        }
+        
+        // Draw PID for used blocks
+        if (!current->is_free && block_width > 25) {
+            char pid_label[16];
+            sprintf(pid_label, "P%d", current->pid);
+            cairo_set_font_size(cr, 9);
+            cairo_set_source_rgb(cr, 1, 1, 1);
+            
+            cairo_text_extents_t extents;
+            cairo_text_extents(cr, pid_label, &extents);
+            
+            double text_x = x_offset + (block_width - extents.width) / 2;
+            double text_y = y_start + bar_height - 5;
+            
+            cairo_move_to(cr, text_x, text_y);
+            cairo_show_text(cr, pid_label);
+        }
+        
+        x_offset += block_width;
+        current = current->next;
+        block_count++;
+    }
+    
+    // Draw legend
+    int legend_y = y_start + bar_height + 10;
+    cairo_set_font_size(cr, 10);
+    
+    // Free
+    cairo_set_source_rgb(cr, 0.6, 0.8, 0.6);
+    cairo_rectangle(cr, 20, legend_y, 15, 12);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0, 0, 0);
+    cairo_move_to(cr, 40, legend_y + 10);
+    cairo_show_text(cr, "Free");
+    
+    // Ambulance
+    cairo_set_source_rgb(cr, 0.9, 0.3, 0.3);
+    cairo_rectangle(cr, 100, legend_y, 15, 12);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0, 0, 0);
+    cairo_move_to(cr, 120, legend_y + 10);
+    cairo_show_text(cr, "Ambulance");
+    
+    // Police
+    cairo_set_source_rgb(cr, 0.2, 0.4, 0.8);
+    cairo_rectangle(cr, 200, legend_y, 15, 12);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0, 0, 0);
+    cairo_move_to(cr, 220, legend_y + 10);
+    cairo_show_text(cr, "Police");
+    
+    // Fire
+    cairo_set_source_rgb(cr, 0.9, 0.6, 0.1);
+    cairo_rectangle(cr, 280, legend_y, 15, 12);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0, 0, 0);
+    cairo_move_to(cr, 300, legend_y + 10);
+    cairo_show_text(cr, "Fire Brigade");
+    
+    return FALSE;
+}
+
+// Refresh visual memory map
+void refresh_visual_memory() {
+    if (widgets.memory_canvas != NULL) {
+        gtk_widget_queue_draw(widgets.memory_canvas);
+    }
+}
+
 // ========== Scheduler Callbacks ==========
 void on_run_fcfs(GtkWidget *widget, gpointer data) {
     clear_sched_output();
@@ -1192,29 +1356,40 @@ void setup_main_window() {
     // === Tab 4: Memory Management ===
     GtkWidget *mem_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_container_set_border_width(GTK_CONTAINER(mem_box), 10);
-    
+
+    // Buttons
     GtkWidget *mem_button_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
     GtkWidget *view_mem_btn = gtk_button_new_with_label("View Memory Map");
     GtkWidget *alloc_mem_btn = gtk_button_new_with_label("Allocate Memory");
     GtkWidget *free_mem_btn = gtk_button_new_with_label("Free Memory");
     GtkWidget *mem_stats_btn = gtk_button_new_with_label("Memory Statistics");
-    
+
     gtk_box_pack_start(GTK_BOX(mem_button_box), view_mem_btn, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(mem_button_box), alloc_mem_btn, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(mem_button_box), free_mem_btn, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(mem_button_box), mem_stats_btn, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(mem_box), mem_button_box, FALSE, FALSE, 0);
-    
+
+    // ADD THIS: Visual memory map (horizontal bar)
+    GtkWidget *vis_frame = gtk_frame_new("Visual Memory Map (colored by process type)");
+    widgets.memory_canvas = gtk_drawing_area_new();
+    gtk_widget_set_size_request(widgets.memory_canvas, -1, 120);
+    g_signal_connect(G_OBJECT(widgets.memory_canvas), "draw", G_CALLBACK(draw_memory_map), NULL);
+    gtk_container_add(GTK_CONTAINER(vis_frame), widgets.memory_canvas);
+    gtk_box_pack_start(GTK_BOX(mem_box), vis_frame, FALSE, FALSE, 0);
+
+    // Text memory map (detailed)
     widgets.memory_text = gtk_text_view_new();
     set_monospace_font(GTK_TEXT_VIEW(widgets.memory_text));
     gtk_text_view_set_editable(GTK_TEXT_VIEW(widgets.memory_text), FALSE);
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(widgets.memory_text), GTK_WRAP_WORD);
+    gtk_widget_set_size_request(widgets.memory_text, -1, 200);
     GtkWidget *mem_scroll = gtk_scrolled_window_new(NULL, NULL);
     gtk_container_add(GTK_CONTAINER(mem_scroll), widgets.memory_text);
     gtk_box_pack_start(GTK_BOX(mem_box), mem_scroll, TRUE, TRUE, 0);
-    
-    gtk_notebook_append_page(GTK_NOTEBOOK(notebook), mem_box, gtk_label_new("Memory Management"));
-    
+
+    gtk_notebook_append_page(GTK_NOTEBOOK(notebook), mem_box, gtk_label_new("🧠 Memory Management"));
+
     // === Tab 5: CPU Scheduler ===
     GtkWidget *sched_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_container_set_border_width(GTK_CONTAINER(sched_box), 10);
