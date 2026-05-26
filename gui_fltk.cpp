@@ -297,10 +297,11 @@ public:
 
             if (bw > 40) {
                 char lbl[32];
-                if (curr->size >= 1024)
-                    snprintf(lbl, sizeof(lbl), "%d MB", curr->size / 1024);
+                int size_kb = curr->size / 1024;
+                if (size_kb >= 1024)
+                    snprintf(lbl, sizeof(lbl), "%d MB", size_kb / 1024);
                 else
-                    snprintf(lbl, sizeof(lbl), "%d KB", curr->size);
+                    snprintf(lbl, sizeof(lbl), "%d KB", size_kb);
                 fl_color(FL_WHITE);
                 fl_font(FL_HELVETICA_BOLD, 9);
                 fl_draw(lbl, bx + 2, bar_y + bar_h / 2 + 3, bw - 4, 0, FL_ALIGN_CENTER | FL_ALIGN_CLIP);
@@ -317,8 +318,9 @@ public:
             for (int i = 0; i < hovered_block && curr; i++) curr = curr->next;
             if (curr) {
                 char tip[128];
+                int size_kb = curr->size / 1024;
                 snprintf(tip, sizeof(tip), "%s  |  %d KB",
-                         curr->is_free ? "Free" : "Allocated", curr->size);
+                         curr->is_free ? "Free" : "Allocated", size_kb);
                 int tw = (int)fl_width(tip) + 12;
                 int tx = Fl::event_x() + 12;
                 if (tx + tw > x() + w()) tx = Fl::event_x() - tw - 5;
@@ -391,7 +393,7 @@ private:
         char buf[256];
         snprintf(buf, sizeof(buf),
                  "Block %d\nSize: %d KB\nStatus: %s",
-                 idx, curr->size, curr->is_free ? "Free" : "Allocated");
+                 idx, curr->size / 1024, curr->is_free ? "Free" : "Allocated");
         fl_alert("%s", buf);
     }
 };
@@ -441,9 +443,9 @@ public:
                  "Free Space          %.2f MB\n"
                  "Active Processes    %d\n"
                  "Fragmentation Rate  %.2f%%",
-                 (float)s.total_actual_used / 1024,
-                 s.internal_frag / 1024,
-                 (float)s.total_free / 1024,
+                 (float)s.total_actual_used / (1024.0f * 1024.0f),
+                 s.internal_frag / (1024.0f * 1024.0f),
+                 (float)s.total_free / (1024.0f * 1024.0f),
                  s.num_processes,
                  s.frag_percent);
 
@@ -468,14 +470,15 @@ class MiniOSDashboard : public Fl_Window {
         proc_table->clear();
         proc_table->add("@bPID\t@bTask Name\t@bState\t@bPriority\t@bBurst Time\t@bMemory (KB)");
         for (int i = 0; i < process_count; i++) {
+            int pid = process_table[i].pid;
             char buf[256];
             sprintf(buf, "%d\t%s\t%s\t%d\t%d\t%d", 
-                    process_table[i].pid, 
+                    pid, 
                     process_table[i].name, 
-                    state_to_string(process_table[i].state),
+                    state_to_string(get_process_state(pid)),
                     process_table[i].priority,
                     process_table[i].burst_time,
-                    process_table[i].memory_required);
+                    get_process_memory(pid));
             proc_table->add(buf);
         }
 

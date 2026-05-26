@@ -5,15 +5,14 @@
 MemoryBlock *memory_list = NULL;
 allocStrategies current_strategy = FIRST_FIT;
 uint8_t system_ram[MAX_RAM_SIZE];
-PageTable page_tables[MAX_PROCESSES];
 
-int best_fit(int size){
+int best_fit(int size_bytes){
     MemoryBlock *current = memory_list;
     MemoryBlock *best = NULL;
     int min_size = INT_MAX;
 
     while(current != NULL){
-        if (current->is_free && current->size >= size){
+        if (current->is_free && current->size >= size_bytes){
             if (current->size < min_size){
                 min_size = current->size;
                 best = current;
@@ -28,10 +27,10 @@ int best_fit(int size){
     return -1;
 }
 
-int first_fit(int size){
+int first_fit(int size_bytes){
     MemoryBlock *current = memory_list;
     while(current != NULL){
-        if (current->is_free && current->size >= size){
+        if (current->is_free && current->size >= size_bytes){
             return current->start_addr;
         }
         current = current->next;
@@ -39,29 +38,31 @@ int first_fit(int size){
     return -1;
 }
 
-int alloc_memory(int pid, int size) {
+int alloc_memory(int pid, int size_kb) {
+    int size_bytes = size_kb * 1024;
     int address = -1;
 
-    // Use the strategy set in set_algorithm
     if (current_strategy == FIRST_FIT) {
-        address = first_fit(size);
+        address = first_fit(size_bytes);
     } else if (current_strategy == BEST_FIT) {
-        address = best_fit(size);
+        address = best_fit(size_bytes);
     }
 
     if (address != -1) {
-        // Find the block again to mark it as allocated
         MemoryBlock *current = memory_list;
         while (current != NULL) {
             if (current->start_addr == address) {
-                current->is_free = 0;
                 current->pid = pid;
-                // Important: Store the actual size requested to calc fragmentation later
-                current->allocated_size = size; 
-                
-                printf(GRN"Memory allocated: %d KB to PID %d at address %d\n"RST, size, pid, address);
+                current->allocated_size = size_bytes;
+                current->is_free = 0;
+
+                memset(system_ram + address, 'A' + (pid % 26), size_bytes);
+                system_ram[address] = (pid >> 8) & 0xFF;
+                system_ram[address + 1] = pid & 0xFF;
+
+                printf(GRN"Memory allocated: %d KB to PID %d at byte address %d\n"RST, size_kb, pid, address);
                 char log_msg[128];
-                sprintf(log_msg, "Allocated %d KB to PID %d at addr %d", size, pid, address);
+                sprintf(log_msg, "Allocated %d KB to PID %d at addr %d", size_kb, pid, address);
                 log_event(log_msg);
                 return address;
             }
@@ -94,7 +95,8 @@ void init_memory() {
     sprintf(msg, "Initializing memory manager with %d fixed partitions", MAX_BLOCKS);
     log_event(msg);
 
-    // Clean up existing list if re-initialized
+    memset(system_ram, 0, MAX_RAM_SIZE);
+
     if (memory_list != NULL) {
         MemoryBlock *current = memory_list;
         while (current != NULL) {
@@ -105,7 +107,7 @@ void init_memory() {
         memory_list = NULL;
     }
 
-    int sizes[MAX_BLOCKS] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1};
+    int sizes_kb[MAX_BLOCKS] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1};
     int current_addr = 0;
     MemoryBlock *last = NULL;
 
@@ -114,8 +116,8 @@ void init_memory() {
         if (!new_node) return;
 
         new_node->block_id = i + 1;
-        new_node->size = sizes[i];
-        new_node->start_addr = current_addr; // Crucial for translate_addr
+        new_node->size = sizes_kb[i] * 1024;
+        new_node->start_addr = current_addr;
         new_node->is_free = 1;
         new_node->pid = -1;
         new_node->allocated_size = 0;
@@ -125,7 +127,7 @@ void init_memory() {
         else last->next = new_node;
 
         last = new_node;
-        current_addr += sizes[i]; // Move the pointer for the next block
+        current_addr += sizes_kb[i] * 1024;
     }
 }
 
@@ -135,23 +137,15 @@ void free_memory_internal(int pid, int silent) {
 
     while(current != NULL){
         if(!current->is_free && current->pid == pid){
+            memset(system_ram + current->start_addr, 0, current->size);
             current->is_free = 1;
             current->pid = -1;
-            printf(GRN"Memory freed for PID %d (%d KB)\n"RST, pid, current->size);
-            sprintf(log_msg, "Memory freed for PID %d (%d KB)", pid, current->size);
-            log_event(log_msg);
+            current->allocated_size = 0;
 
-            // Clear page table for this PID
-            for (int i = 0; i < MAX_PROCESSES; i++) {
-                if (page_tables[i].pid == pid) {
-                    page_tables[i].pid = -1;
-                    for (int j = 0; j < MAX_PAGES; j++) {
-                        page_tables[i].pages[j].valid = 0;
-                        page_tables[i].pages[j].frame_number = -1;
-                    }
-                    break;
-                }
-            }
+            int size_kb = current->size / 1024;
+            printf(GRN"Memory freed for PID %d (%d KB)\n"RST, pid, size_kb);
+            sprintf(log_msg, "Memory freed for PID %d (%d KB)", pid, size_kb);
+            log_event(log_msg);
 
             if (!silent) {
                 PAUSE_SCREEN();
@@ -180,126 +174,68 @@ void free_memory_silent(int pid) {
 
 void display_memory_map(){
     printf("\n--- Memory Status (Total: %d MB) ---\n", ((MAX_RAM_SIZE/1024)/1024));
-    printf("Status\tSize (KB)\tAddr\tPID\n");
+    printf("Status\tSize (KB)\tAddr (bytes)\tPID\n");
     MemoryBlock *current = memory_list;
     int free_mem = 0;
 
     while(current != NULL){
-        printf("%s\t%d\t\t%d\t%d\n", current->is_free? "FREE" : "USED", current->size, current->start_addr, current->is_free? -1: current->pid);
+        int size_kb = current->size / 1024;
+        printf("%s\t%d\t\t%d\t%d\n", current->is_free? "FREE" : "USED", size_kb, current->start_addr, current->is_free? -1: current->pid);
         if(current->is_free){
             free_mem += current->size;
         }
         current = current->next;
     }
-    printf("Total Free Memory: %d KB\n", free_mem);
+    printf("Total Free Memory: %d KB\n", free_mem / 1024);
     printf("------------------------------------\n");
 }
 
 void init_paging() {
-    log_event("Initializing paging system: clearing all page tables");
-    for (int i = 0; i < MAX_PROCESSES; i++) {
-        page_tables[i].pid = -1; // -1 indicates an empty page table slot
-        for (int j = 0; j < MAX_PAGES; j++) {
-            page_tables[i].pages[j].valid = 0;
-            page_tables[i].pages[j].frame_number = -1;
-        }
-    }
-}
-
-void init_page_table(int pid) {
-    int pt_idx = -1;
-    for (int i = 0; i < MAX_PROCESSES; i++) {
-        if (page_tables[i].pid == -1) {
-            pt_idx = i;
-            page_tables[i].pid = pid;
-            break;
-        }
-    }
-
-    if (pt_idx == -1) return;
-
-    MemoryBlock *current = memory_list;
-    int page_count = 0;
-
-    while (current != NULL) {
-        if (!current->is_free && current->pid == pid) {
-            // Map this specific partition to the next available virtual page
-            page_tables[pt_idx].pages[page_count].valid = 1;
-            page_tables[pt_idx].pages[page_count].frame_number = current->block_id;
-            page_count++;
-        }
-        current = current->next;
-    }
-    
-    char msg[128];
-    sprintf(msg, "Page table initialized for PID %d with %d pages", pid, page_count);
-    log_event(msg);
+    log_event("Paging system initialized (direct-mapped partition model)");
 }
 
 int translate_addr(int pid, int virtual_addr) {
     char log_msg[128];
-    
-    // 1. Find the Page Table for this PID
-    int pt_idx = -1;
-    for (int i = 0; i < MAX_PROCESSES; i++) {
-        if (page_tables[i].pid == pid) {
-            pt_idx = i;
-            break;
-        }
-    }
 
-    if (pt_idx == -1) {
-        error_output("Error: No Page Table for PID %d\n", pid);
-        return -1;
-    }
-
-    // 2. Calculate Page and Offset
-    int virtual_page = virtual_addr / PAGE_SIZE;
-    int offset = virtual_addr % PAGE_SIZE;
-
-    // 3. Check if the page is valid (Page Fault Check)
-    if (!page_tables[pt_idx].pages[virtual_page].valid) {
-        error_output("Error: Page fault - virtual page %d not valid\n", virtual_page);
-        sprintf(log_msg, "Page Fault: PID %d, Virtual Page %d", pid, virtual_page);
-        log_event(log_msg);
-        return -1;
-    }
-
-    // 4. Get the Frame Number (which corresponds to your Block ID)
-    int target_block_id = page_tables[pt_idx].pages[virtual_page].frame_number;
-
-    // 5. Find that specific block in your linked list to get the start_addr
     MemoryBlock *current = memory_list;
     while (current != NULL) {
-        if (current->block_id == target_block_id) {
-            int phys_addr = current->start_addr + offset;
-            
-            sprintf(log_msg, "Translate: PID %d, VA %d -> PA %d", pid, virtual_addr, phys_addr);
+        if (!current->is_free && current->pid == pid) {
+            if (virtual_addr >= 0 && virtual_addr < current->size) {
+                int phys_addr = current->start_addr + virtual_addr;
+                sprintf(log_msg, "Translate: PID %d, VA %d -> PA %d (block %d, size %d bytes)",
+                        pid, virtual_addr, phys_addr, current->block_id, current->size);
+                log_event(log_msg);
+                return phys_addr;
+            }
+            error_output("Error: Virtual address %d out of bounds for PID %d (block size %d bytes)\n",
+                         virtual_addr, pid, current->size);
+            sprintf(log_msg, "Address fault: PID %d, VA %d exceeds block size %d",
+                    pid, virtual_addr, current->size);
             log_event(log_msg);
-            return phys_addr;
+            return -1;
         }
         current = current->next;
     }
 
-    return -1; // Block not found
+    error_output("Error: No memory block found for PID %d\n", pid);
+    sprintf(log_msg, "Translate failed: No memory for PID %d", pid);
+    log_event(log_msg);
+    return -1;
 }
 
 float calc_fragmentation() {
     int total_wasted = 0;
-    //int blocks_checked = 0;
     MemoryBlock *current = memory_list;
 
     while (current != NULL) {
         if (!current->is_free) {
-            // Internal fragmentation = Block capacity - Space actually used
             int wasted = current->size - current->allocated_size;
             total_wasted += wasted;
         }
         current = current->next;
-        //blocks_checked++;
     }
 
-    printf("Total Internal Fragmentation: %d KB\n", total_wasted);
+    printf("Total Internal Fragmentation: %d KB\n", total_wasted / 1024);
     return (float)total_wasted;
 }
 
@@ -332,9 +268,9 @@ void display_usage_stats() {
 
     printf("\n--- Memory Usage Statistics ---\n");
     printf("Total RAM:   %d MB\n", ((MAX_RAM_SIZE/1024)/1024));
-    printf("Actual Used: %.2f MB (Process payloads)\n", (float)stats.total_actual_used/1024);
-    printf("Wasted:      %.2f MB (Internal Fragmentation)\n", stats.internal_frag/1024);
-    printf("Free Space:  %.2f MB (Unallocated blocks)\n", (float)stats.total_free/1024);
+    printf("Actual Used: %.2f MB (Process payloads)\n", (float)stats.total_actual_used / (1024 * 1024));
+    printf("Wasted:      %.2f MB (Internal Fragmentation)\n", stats.internal_frag / (1024 * 1024));
+    printf("Free Space:  %.2f MB (Unallocated blocks)\n", (float)stats.total_free / (1024 * 1024));
     printf("Active Processes: %d\n", stats.num_processes);
     printf("Fragmentation Rate: %.2f%%\n", stats.frag_percent);
     printf("-------------------------------\n");

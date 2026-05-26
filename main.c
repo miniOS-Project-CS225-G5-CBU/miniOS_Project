@@ -16,7 +16,7 @@ int main(){
     init_logger();           // Set up the log file (emergency.log)
     init_memory();           // Partition memory and set up linked list
     init_paging();           // Clear all page tables
-    //init_resources();      // Optional: Pre-allocate resources for deadlock module
+    init_resources();      // Optional: Pre-allocate resources for deadlock module
     init_file_management();  // Reset simulated disk space
 
     // Main Control Loop - keeps the system running until the user selects "Exit"
@@ -38,7 +38,7 @@ int main(){
                         else if(name_choice == 3) strcpy(name, "FIRE BRIGED");
                         
                         int priority = getPositiveInt(1, 3, "Enter Priority level [1 = Highest, 3 = Lowest]: ");
-                        int burst_time = getPositiveInt(1, 10000, "Enter response time (ms): ");
+                        int burst_time = getPositiveInt(1, 100, "Enter response time (ms): ");
                         int memory_required = getPositiveInt(1, 1000, "Enter required memory(KB): ");
                         
                         create_process(name, priority, burst_time, memory_required);
@@ -142,7 +142,6 @@ int main(){
                                 set_algorithm((allocStrategies)(strat - 1));
                                 
                                 if(alloc_memory(pid_alloc, process_table[proc_idx].memory_required) != -1){
-                                    init_page_table(pid_alloc);
                                     process_table[proc_idx].state = READY;
                                     printf(GRN"Process %d is now READY.\n"RST, pid_alloc);
                                 } else {
@@ -152,6 +151,24 @@ int main(){
                             PAUSE_SCREEN();
                         }
                     } else if(memory_menu_choice == 5){
+                        int pid_t, va;
+                        CLEAR_SCREEN();
+                        printf("--- Translate Virtual Address ---\n");
+                        printf("Enter PID: ");
+                        scanf("%d", &pid_t);
+                        clear_input_buffer();
+                        printf("Enter virtual address (bytes): ");
+                        scanf("%d", &va);
+                        clear_input_buffer();
+                        int pa = translate_addr(pid_t, va);
+                        if (pa != -1) {
+                            printf(GRN"PID %d, VA %d -> Physical Addr %d (0x%x)\n"RST, pid_t, va, pa, pa);
+                            printf("system_ram[%d] is accessible by this process.\n", pa);
+                        } else {
+                            printf(RED"Translation failed (page fault or no page table).\n"RST);
+                        }
+                        PAUSE_SCREEN();
+                    } else if(memory_menu_choice == 6){
                         break; // Return to Main Menu
                     }
                 }

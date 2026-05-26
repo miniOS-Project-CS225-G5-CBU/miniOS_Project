@@ -4,39 +4,24 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <string.h>
 #include <limits.h>
 
-#define MAX_BLOCKS 20 // To be removed.
+#define MAX_BLOCKS 20
 #define MAX_RAM_SIZE (2*1024*1024) //2MB total ram
-#define KERNEL_RESERVED 0x80000 //First 512KB reserved for kernel
-#define DISK_START 0x180000 //Where the 64KB disk sits in ram
-#define PAGE_SIZE 4096 // 4KB pages
-#define MAX_PAGES (MAX_RAM_SIZE / PAGE_SIZE)
 #define MAX_PROCESSES 10
 
 extern uint8_t system_ram[MAX_RAM_SIZE];
 
 typedef enum {FIRST_FIT, BEST_FIT} allocStrategies;
 
-typedef struct {
-    int valid;
-    int frame_number;
-} PageTableEntry;
-
-typedef struct {
-    PageTableEntry pages[MAX_PAGES];
-    int pid;
-} PageTable;
-
-extern PageTable page_tables[MAX_PROCESSES];
-
 // Linked list for tracking memory partitions
 typedef struct MemoryBlock {
-    int start_addr;
-    int size;
-    int pid; // -1 if free
+    int start_addr;        // byte address in system_ram
+    int size;              // size in bytes
+    int pid;               // -1 if free
     int is_free;
-    int allocated_size; // To track fragmentation
+    int allocated_size;    // actual bytes used (for fragmentation)
     int block_id;
     struct MemoryBlock *next;
 } MemoryBlock;
@@ -49,12 +34,8 @@ typedef struct {
     float frag_percent;
 } MemoryUsageStats;
 
-//Global memory pool
-extern MemoryBlock memory_pool[MAX_BLOCKS];
-
-void init_memory(); //DONE
-void init_page_table(int pid); //DONE To create the mapping for a specific process.
-void init_paging(); //DONE Additional (optional)
+void init_memory();
+void init_paging();
 
 float calc_fragmentation(); //DONE
 MemoryUsageStats get_usage_stats(); //DONE
