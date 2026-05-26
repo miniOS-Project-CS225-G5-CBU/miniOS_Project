@@ -137,7 +137,7 @@ public:
         // Title
         fl_color(fl_rgb_color(0xE0, 0xE0, 0xE0));
         fl_font(FL_HELVETICA_BOLD, 13);
-        fl_draw("Gantt Chart", x() + 15, y() + 20);
+        fl_draw("Live Activities", x() + 15, y() + 20);
 
         if (gantt_data.empty()) {
             fl_color(fl_rgb_color(0x90, 0xA4, 0xAE));
@@ -398,6 +398,77 @@ private:
     }
 };
 
+class MemoryPieWidget : public Fl_Widget {
+public:
+    MemoryPieWidget(int x_pos, int y_pos, int width, int height)
+        : Fl_Widget(x_pos, y_pos, width, height, 0) {}
+
+    void draw() override {
+        fl_draw_box(FL_RFLAT_BOX, x(), y(), w(), h(), SURFACE_COLOR);
+
+        fl_color(TEXT_PRIMARY);
+        fl_font(FL_HELVETICA_BOLD, 13);
+        fl_draw("Memory Usage", x() + 15, y() + 20);
+
+        MemoryUsageStats stats = get_usage_stats();
+        int free_bytes = stats.total_free;
+        int used_bytes = MAX_RAM_SIZE - free_bytes;
+        int total = MAX_RAM_SIZE;
+        float free_ratio = (float)free_bytes / total;
+        float used_ratio = (float)used_bytes / total;
+
+        int pie_d = (h() < w() ? h() : w()) - 70;
+        if (pie_d < 30) pie_d = 30;
+        int cx = x() + w() / 2;
+        int cy = y() + 45 + pie_d / 2;
+
+        int used_angle = (int)(used_ratio * 360);
+        if (used_angle >= 360 && used_ratio > 0) used_angle = 359;
+
+        // Used portion (gray) starting from top (90 deg) going CCW
+        if (used_angle > 0) {
+            fl_color(fl_rgb_color(0x78, 0x78, 0x78));
+            fl_pie(cx - pie_d/2, cy - pie_d/2, pie_d, pie_d, 90, 90 + used_angle);
+        }
+        // Free portion (green)
+        if (free_ratio > 0) {
+            fl_color(ACCENT_GREEN);
+            fl_pie(cx - pie_d/2, cy - pie_d/2, pie_d, pie_d, 90 + used_angle, 90 + 360);
+        }
+
+        // Center percentage label
+        char pct[16];
+        snprintf(pct, sizeof(pct), "%.0f%%", used_ratio * 100);
+        fl_color(TEXT_PRIMARY);
+        fl_font(FL_HELVETICA_BOLD, 16);
+        fl_draw(pct, cx - 25, cy - 8, 50, 16, FL_ALIGN_CENTER);
+        fl_font(FL_HELVETICA, 10);
+        fl_color(TEXT_SECONDARY);
+        fl_draw("Used", cx - 25, cy + 10, 50, 12, FL_ALIGN_CENTER);
+
+        // Legend
+        int leg_x = x() + 30;
+        int leg_y = y() + h() - 50;
+
+        fl_color(ACCENT_GREEN);
+        fl_rectf(leg_x, leg_y, 10, 10);
+        fl_color(TEXT_SECONDARY);
+        fl_font(FL_HELVETICA, 9);
+        char free_lbl[48];
+        snprintf(free_lbl, sizeof(free_lbl), "Free  %.1f MB (%.0f%%)",
+                 (float)free_bytes/(1024*1024), free_ratio*100);
+        fl_draw(free_lbl, leg_x + 15, leg_y + 9);
+
+        fl_color(fl_rgb_color(0x78, 0x78, 0x78));
+        fl_rectf(leg_x, leg_y + 16, 10, 10);
+        fl_color(TEXT_SECONDARY);
+        char used_lbl[48];
+        snprintf(used_lbl, sizeof(used_lbl), "Used  %.1f MB (%.0f%%)",
+                 (float)used_bytes/(1024*1024), used_ratio*100);
+        fl_draw(used_lbl, leg_x + 15, leg_y + 25);
+    }
+};
+
 struct SchedDialogData {
     Fl_Window *win;
     Fl_Choice *alg_choice;
@@ -421,45 +492,10 @@ extern "C" void gui_error_callback(const char* msg) {
     fl_alert("%s", msg);
 }
 
-// Memory Stats Widget — inline display replacing the old popup button
-class MemStatsWidget : public Fl_Widget {
-public:
-    MemStatsWidget(int x, int y, int w, int h)
-        : Fl_Widget(x, y, w, h, 0) {}
-
-    void draw() override {
-        fl_draw_box(FL_RFLAT_BOX, x(), y(), w(), h(), SURFACE_COLOR);
-
-        fl_color(TEXT_PRIMARY);
-        fl_font(FL_HELVETICA_BOLD, 13);
-        fl_draw("Memory Statistics", x() + 15, y() + 20);
-
-        MemoryUsageStats s = get_usage_stats();
-
-        char buf[512];
-        snprintf(buf, sizeof(buf),
-                 "Actual Used         %.2f MB\n"
-                 "Wasted (Frag)       %.2f MB\n"
-                 "Free Space          %.2f MB\n"
-                 "Active Processes    %d\n"
-                 "Fragmentation Rate  %.2f%%",
-                 (float)s.total_actual_used / (1024.0f * 1024.0f),
-                 s.internal_frag / (1024.0f * 1024.0f),
-                 (float)s.total_free / (1024.0f * 1024.0f),
-                 s.num_processes,
-                 s.frag_percent);
-
-        fl_color(TEXT_SECONDARY);
-        fl_font(FL_COURIER, 12);
-        fl_draw(buf, x() + 20, y() + 45, w() - 40, h() - 55, FL_ALIGN_LEFT);
-    }
-};
-
 class MiniOSDashboard : public Fl_Window {
     ProcessBrowser *proc_table;
     Fl_Browser *event_stream;
     MemoryBarWidget *mem_bar;
-    MemStatsWidget *mem_stats_widget;
     Fl_Box *res_labels[3];
     Fl_Box *system_state_label;
     GanttWidget *gantt_widget;
@@ -498,9 +534,6 @@ class MiniOSDashboard : public Fl_Window {
             system_state_label->copy_label("System State: UNSAFE");
             system_state_label->labelcolor(ACCENT_RED);
         }
-
-        // Update Memory Stats
-        mem_stats_widget->redraw();
 
         // Update Memory Bar
         mem_bar->redraw();
@@ -909,35 +942,20 @@ class MiniOSDashboard : public Fl_Window {
     }
 
     static void mem_stats_cb(Fl_Widget*, void*) {
-        Fl_Window *win = new Fl_Window(650, 500, "Memory Statistics");
+        Fl_Window *win = new Fl_Window(1000, 700, "Memory Statistics");
         win->color(BG_COLOR);
 
-        Fl_Browser *browser = new Fl_Browser(10, 10, 630, 440);
+        Fl_Browser *browser = new Fl_Browser(10, 10, 540, 640);
         browser->box(FL_NO_BOX);
         browser->color(fl_rgb_color(0x0D, 0x11, 0x17));
         browser->textcolor(TEXT_SECONDARY);
         browser->textfont(FL_COURIER);
-        browser->textsize(12);
-
-        MemoryUsageStats s = get_usage_stats();
-        char buf[256];
-        snprintf(buf, sizeof(buf),
-                 "@b--- Memory Usage Statistics ---\n"
-                 "@bActual Used:  %.2f MB\n"
-                 "@bWasted (Frag): %.2f MB\n"
-                 "@bFree Space:   %.2f MB\n"
-                 "@bActive Procs: %d\n"
-                 "@bFrag Rate:    %.2f%%\n",
-                 (float)s.total_actual_used / (1024.0f * 1024.0f),
-                 s.internal_frag / (1024.0f * 1024.0f),
-                 (float)s.total_free / (1024.0f * 1024.0f),
-                 s.num_processes,
-                 s.frag_percent);
-        browser->add(buf);
-        browser->add("@b--- Memory Blocks ---");
-        browser->add("@bID\tSize (KB)\tAddr\tStatus\tPID\tAlloc'd (KB)");
+        browser->textsize(14);
 
         MemoryBlock *curr = memory_list;
+        char buf[512];
+        browser->add("--- Memory Blocks ---");
+        browser->add("ID\tSize (KB)\tAddr\tStatus\tPID\tAlloc'd (KB)");
         while (curr) {
             snprintf(buf, sizeof(buf), "%d\t%d\t\t%d\t%s\t%d\t%d",
                      curr->block_id, curr->size / 1024, curr->start_addr,
@@ -949,7 +967,38 @@ class MiniOSDashboard : public Fl_Window {
         }
         browser->bottomline(browser->size());
 
-        Fl_Button *close = new Fl_Button(275, 460, 100, 28, "Close");
+        // Memory Usage pie chart (right side, top)
+        MemoryPieWidget *pie = new MemoryPieWidget(560, 10, 430, 280);
+
+        // Usage statistics labels (right side, below pie)
+        MemoryUsageStats s = get_usage_stats();
+
+        const char *statNames[5] = {"Actual Used:", "Wasted (Frag):", "Free Space:", "Active Processes:", "Fragmentation Rate:"};
+        char statBuf[5][64];
+        Fl_Color statColors[5] = {ACCENT_BLUE, ACCENT_ORANGE, ACCENT_GREEN, TEXT_PRIMARY, ACCENT_RED};
+
+        snprintf(statBuf[0], sizeof(statBuf[0]), "%.2f MB", (float)s.total_actual_used / (1024.0f * 1024.0f));
+        snprintf(statBuf[1], sizeof(statBuf[1]), "%.2f MB", s.internal_frag / (1024.0f * 1024.0f));
+        snprintf(statBuf[2], sizeof(statBuf[2]), "%.2f MB", (float)s.total_free / (1024.0f * 1024.0f));
+        snprintf(statBuf[3], sizeof(statBuf[3]), "%d", s.num_processes);
+        snprintf(statBuf[4], sizeof(statBuf[4]), "%.2f%%", s.frag_percent);
+
+        for (int i = 0; i < 5; i++) {
+            int sy = 300 + i * 25;
+            Fl_Box *lbl = new Fl_Box(570, sy, 200, 22, statNames[i]);
+            lbl->labelcolor(TEXT_SECONDARY);
+            lbl->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+            lbl->labelsize(13);
+
+            Fl_Box *val = new Fl_Box(750, sy, 230, 22, "");
+            val->copy_label(statBuf[i]);
+            val->labelcolor(statColors[i]);
+            val->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+            val->labelsize(13);
+            val->labelfont(FL_HELVETICA_BOLD);
+        }
+
+        Fl_Button *close = new Fl_Button(450, 660, 100, 28, "Close");
         close->box(FL_RFLAT_BOX);
         close->color(ACCENT_RED);
         close->labelcolor(FL_WHITE);
@@ -1000,21 +1049,37 @@ public:
         off_btn->labelcolor(FL_WHITE);
         off_btn->callback(exit_cb, this);
 
-        Fl_Button *run_sched_btn = new Fl_Button(970, 20, 130, 30, "Run Scheduler");
+        Fl_Button *mem_stats_btn = new Fl_Button(730, 20, 120, 30, "Mem Stats");
+        mem_stats_btn->box(FL_RFLAT_BOX);
+        mem_stats_btn->color(ACCENT_BLUE);
+        mem_stats_btn->labelcolor(FL_WHITE);
+        mem_stats_btn->callback(mem_stats_cb);
+
+        Fl_Button *alloc_btn = new Fl_Button(855, 20, 140, 30, "Allocate Memory");
+        alloc_btn->box(FL_RFLAT_BOX);
+        alloc_btn->color(ACCENT_BLUE);
+        alloc_btn->labelcolor(FL_WHITE);
+        alloc_btn->callback(alloc_mem_cb);
+
+        Fl_Button *run_sched_btn = new Fl_Button(1000, 20, 120, 30, "Run Scheduler");
         run_sched_btn->box(FL_RFLAT_BOX);
         run_sched_btn->color(ACCENT_BLUE);
         run_sched_btn->labelcolor(FL_WHITE);
         run_sched_btn->callback(run_sched_cb);
 
         // --- TOP ROW ---
-        // Live Gantt Chart Widget
-        gantt_widget = new GanttWidget(20, 70, 700, 225);
-
-        // Memory Stats Widget (inline, right of Gantt)
-        mem_stats_widget = new MemStatsWidget(740, 70, 440, 225);
+        // Live Gantt Chart Widget (full width)
+        gantt_widget = new GanttWidget(20, 70, 1160, 225);
         
         // Memory Bar (partition-style, below Process Widget)
-        mem_bar = new MemoryBarWidget(20, 565, 700, 65);
+        mem_bar = new MemoryBarWidget(20, 565, 1160, 65);
+
+        // Free Memory button (inside Memory Bar, far right)
+        Fl_Button *free_btn = new Fl_Button(1035, 568, 130, 26, "Free Memory");
+        free_btn->box(FL_RFLAT_BOX);
+        free_btn->color(ACCENT_RED);
+        free_btn->labelcolor(FL_WHITE);
+        free_btn->callback(free_mem_cb);
 
         // --- BOTTOM ROW ---
         // Process Widget
@@ -1032,21 +1097,6 @@ public:
         system_state_label->labelcolor(ACCENT_GREEN);
         system_state_label->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
 
-        // Memory Management
-        StyledBox *mem_mgmt_box = new StyledBox(740, 475, 210, 130, "Memory Management");
-
-        Fl_Button *alloc_btn = new Fl_Button(755, 510, 180, 28, "Allocate Memory");
-        alloc_btn->box(FL_RFLAT_BOX);
-        alloc_btn->color(ACCENT_GREEN);
-        alloc_btn->labelcolor(FL_WHITE);
-        alloc_btn->callback(alloc_mem_cb);
-
-        Fl_Button *free_btn = new Fl_Button(755, 548, 180, 28, "Free Memory");
-        free_btn->box(FL_RFLAT_BOX);
-        free_btn->color(ACCENT_RED);
-        free_btn->labelcolor(FL_WHITE);
-        free_btn->callback(free_mem_cb);
-
         // Queue Widgets
         StyledBox *ready_q = new StyledBox(960, 310, 220, 145, "Process Management");
 
@@ -1058,7 +1108,7 @@ public:
 
         Fl_Button *resume_btn = new Fl_Button(975, 385, 185, 28, "Resume Process");
         resume_btn->box(FL_RFLAT_BOX);
-        resume_btn->color(ACCENT_GREEN);
+        resume_btn->color(ACCENT_BLUE);
         resume_btn->labelcolor(FL_WHITE);
         resume_btn->callback(resume_cb);
 
