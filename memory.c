@@ -1,6 +1,7 @@
 #include "memory.h"
 #include "file_log.h"
 #include "menus.h"
+#include "process.h"
 
 MemoryBlock *memory_list = NULL;
 allocStrategies current_strategy = FIRST_FIT;
@@ -146,6 +147,11 @@ void free_memory_internal(int pid, int silent) {
             printf(GRN"Memory freed for PID %d (%d KB)\n"RST, pid, size_kb);
             sprintf(log_msg, "Memory freed for PID %d (%d KB)", pid, size_kb);
             log_event(log_msg);
+
+            int idx = find_process_by_pid(pid);
+            if (idx != -1 && process_table[idx].state != TERMINATED) {
+                change_state(pid, NEW);
+            }
 
             if (!silent) {
                 PAUSE_SCREEN();

@@ -840,6 +840,44 @@ class MiniOSDashboard : public Fl_Window {
     static void resume_cb(Fl_Widget*, void*)   { make_pid_popup("Resume",    1, ACCENT_GREEN);  }
     static void terminate_cb(Fl_Widget*, void*){ make_pid_popup("Terminate", 2, ACCENT_RED);    }
 
+    static void close_log_viewer_cb(Fl_Widget*, void* v) {
+        ((Fl_Window*)v)->hide();
+    }
+
+    static void view_logs_cb(Fl_Widget*, void*) {
+        Fl_Window *log_win = new Fl_Window(900, 650, "Event Log Viewer");
+        log_win->color(BG_COLOR);
+
+        Fl_Browser *log_browser = new Fl_Browser(10, 10, 880, 590);
+        log_browser->box(FL_NO_BOX);
+        log_browser->color(fl_rgb_color(0x0D, 0x11, 0x17));
+        log_browser->textcolor(TEXT_SECONDARY);
+        log_browser->textfont(FL_COURIER);
+        log_browser->textsize(13);
+
+        std::ifstream log_file("emergency.log", std::ios::in);
+        if (log_file.is_open()) {
+            std::string line;
+            while (std::getline(log_file, line)) {
+                if (!line.empty()) {
+                    log_browser->add(line.c_str());
+                }
+            }
+            log_file.close();
+        }
+        log_browser->bottomline(log_browser->size());
+
+        Fl_Button *close_btn = new Fl_Button(400, 610, 100, 28, "Close");
+        close_btn->box(FL_RFLAT_BOX);
+        close_btn->color(ACCENT_RED);
+        close_btn->labelcolor(FL_WHITE);
+        close_btn->callback(close_log_viewer_cb, log_win);
+
+        log_win->end();
+        log_win->set_modal();
+        log_win->show();
+    }
+
     static void alloc_mem_cb(Fl_Widget*, void*) {
         const char *pid_str = fl_input("Enter Process ID to allocate memory:");
         if (!pid_str) return;
@@ -868,6 +906,58 @@ class MiniOSDashboard : public Fl_Window {
         } else {
             fl_alert("Memory allocation failed for PID %d.", pid);
         }
+    }
+
+    static void mem_stats_cb(Fl_Widget*, void*) {
+        Fl_Window *win = new Fl_Window(650, 500, "Memory Statistics");
+        win->color(BG_COLOR);
+
+        Fl_Browser *browser = new Fl_Browser(10, 10, 630, 440);
+        browser->box(FL_NO_BOX);
+        browser->color(fl_rgb_color(0x0D, 0x11, 0x17));
+        browser->textcolor(TEXT_SECONDARY);
+        browser->textfont(FL_COURIER);
+        browser->textsize(12);
+
+        MemoryUsageStats s = get_usage_stats();
+        char buf[256];
+        snprintf(buf, sizeof(buf),
+                 "@b--- Memory Usage Statistics ---\n"
+                 "@bActual Used:  %.2f MB\n"
+                 "@bWasted (Frag): %.2f MB\n"
+                 "@bFree Space:   %.2f MB\n"
+                 "@bActive Procs: %d\n"
+                 "@bFrag Rate:    %.2f%%\n",
+                 (float)s.total_actual_used / (1024.0f * 1024.0f),
+                 s.internal_frag / (1024.0f * 1024.0f),
+                 (float)s.total_free / (1024.0f * 1024.0f),
+                 s.num_processes,
+                 s.frag_percent);
+        browser->add(buf);
+        browser->add("@b--- Memory Blocks ---");
+        browser->add("@bID\tSize (KB)\tAddr\tStatus\tPID\tAlloc'd (KB)");
+
+        MemoryBlock *curr = memory_list;
+        while (curr) {
+            snprintf(buf, sizeof(buf), "%d\t%d\t\t%d\t%s\t%d\t%d",
+                     curr->block_id, curr->size / 1024, curr->start_addr,
+                     curr->is_free ? "FREE" : "USED",
+                     curr->is_free ? -1 : curr->pid,
+                     curr->is_free ? 0 : curr->allocated_size / 1024);
+            browser->add(buf);
+            curr = curr->next;
+        }
+        browser->bottomline(browser->size());
+
+        Fl_Button *close = new Fl_Button(275, 460, 100, 28, "Close");
+        close->box(FL_RFLAT_BOX);
+        close->color(ACCENT_RED);
+        close->labelcolor(FL_WHITE);
+        close->callback(close_log_viewer_cb, win);
+
+        win->end();
+        win->set_modal();
+        win->show();
     }
 
     static void free_mem_cb(Fl_Widget*, void*) {
@@ -980,13 +1070,19 @@ public:
 
         // Event Stream
         StyledBox *log_box = new StyledBox(20, 645, 1160, 140, "Persistent Event Stream");
-        event_stream = new Fl_Browser(35, 680, 1130, 100);
+        event_stream = new Fl_Browser(35, 680, 1020, 100);
         event_stream->box(FL_NO_BOX);
         event_stream->color(fl_rgb_color(0x0D, 0x11, 0x17));
         event_stream->selection_color(fl_rgb_color(0x0D, 0x11, 0x17));
         event_stream->textcolor(TEXT_SECONDARY);
         event_stream->textfont(FL_COURIER);
         event_stream->add("System boot sequence completed...");
+
+        Fl_Button *view_log_btn = new Fl_Button(1060, 650, 105, 25, "View Logs");
+        view_log_btn->box(FL_RFLAT_BOX);
+        view_log_btn->color(ACCENT_BLUE);
+        view_log_btn->labelcolor(FL_WHITE);
+        view_log_btn->callback(view_logs_cb);
 
         // Buttons
         Fl_Button *create_btn = new Fl_Button(580, 320, 130, 30, "+ Create Process");
