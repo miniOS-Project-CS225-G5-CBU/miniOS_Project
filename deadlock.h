@@ -4,6 +4,7 @@
 
 #define NUM_RESOURCES 3 // Example: 3 types of resources vehicles, radios, medical kits
 #define MAX_INSTANCES 5   // Max instances per resource type
+#define PID_TO_INDEX(pid) ((pid) - 101)  // Convert PID to index into resource arrays (PID starts at 101)
 
 //Resource names for display purposes
 extern char resource_names[NUM_RESOURCES][20];
@@ -30,5 +31,6 @@ void set_max_need(int pid, int need[]);
 void release_all_resources(int pid);
 int is_safe_state();
 void display_resource_table();
+int has_all_resources(int pid);
 
 #endif

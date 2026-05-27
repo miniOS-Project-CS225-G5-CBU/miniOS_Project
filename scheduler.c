@@ -41,45 +41,60 @@ void run_fcfs() {
     printf("\n--- Running FCFS Scheduling ---\n");
     int current_time = 0;
     for(int i = 0; i < n; i++){
-        //Calculate timing
-        sorted_processes[i].waiting_time = current_time - sorted_processes[i].arrival_time;
-        if(sorted_processes[i].waiting_time < 0) sorted_processes[i].waiting_time = 0; // No negative waiting time
-        sorted_processes[i].turnaround_time = sorted_processes[i].waiting_time + sorted_processes[i].burst_time;
-
-        //move to running state
-        change_state(sorted_processes[i].pid, RUNNING);
-        printf("Executing %s for %d ms..\n", sorted_processes[i].name, sorted_processes[i].burst_time);
-        sleep(1); // Simulate CPU burst - 1 second per process for demo purposes
-
-        //advance time
-        current_time += sorted_processes[i].burst_time;
-        //mark as terminated
-        change_state(sorted_processes[i].pid, TERMINATED);
-        free_memory_silent(sorted_processes[i].pid);
-        release_all_resources(sorted_processes[i].pid);
-
-        //Update the original process table with the new timing and state 
-        for(int k = 0; k < process_count; k++){
-            if(process_table[k].pid == sorted_processes[i].pid){
-                process_table[k].waiting_time = sorted_processes[i].waiting_time;
-                process_table[k].turnaround_time = sorted_processes[i].turnaround_time;
-                process_table[k].state = sorted_processes[i].state;
-                
-                // Remove the process from the table (shift subsequent processes)
-                for (int j = k; j < process_count - 1; j++) {
-                    process_table[j] = process_table[j + 1];
-                }
-                process_count--;
+        // Find the process in the original table so we can update remaining_burst_time
+        int k = -1;
+        for (int idx = 0; idx < process_count; idx++) {
+            if (process_table[idx].pid == sorted_processes[i].pid) {
+                k = idx;
                 break;
             }
         }
+        if (k == -1) continue;
+
+        //Calculate timing
+        sorted_processes[i].waiting_time = current_time - sorted_processes[i].arrival_time;
+        if(sorted_processes[i].waiting_time < 0) sorted_processes[i].waiting_time = 0; // No negative waiting time
+
+        //move to running state
+        change_state(sorted_processes[i].pid, RUNNING);
         
-        char log_msg[100];
-        snprintf(log_msg, sizeof(log_msg), "FCFS: %s executed | Waiting: %dms | Turnaround: %dms",
-                sorted_processes[i].name,
-                sorted_processes[i].waiting_time,
-                sorted_processes[i].turnaround_time);
-        log_event(log_msg); 
+        // Call split_burst to calculate and run appropriate slice
+        split_burst(sorted_processes[i].pid, 0);
+        sleep(1); // Simulate CPU burst - 1 second per process for demo purposes
+
+        // Check if remaining burst time is <= 0 to terminate, else wait
+        if (process_table[k].remaining_burst_time <= 0) {
+            // Terminate if done
+            change_state(sorted_processes[i].pid, TERMINATED);
+            free_memory_silent(sorted_processes[i].pid);
+            release_all_resources(sorted_processes[i].pid);
+            
+            // Update the original process table
+            process_table[k].waiting_time = sorted_processes[i].waiting_time;
+            process_table[k].turnaround_time = sorted_processes[i].waiting_time + sorted_processes[i].burst_time;
+            
+            // Remove from table
+            for (int j = k; j < process_count - 1; j++) {
+                process_table[j] = process_table[j + 1];
+            }
+            process_count--;
+            
+            // Log termination
+            char log_msg[100];
+            snprintf(log_msg, sizeof(log_msg), "FCFS: %s executed | Waiting: %dms | Turnaround: %dms",
+                    sorted_processes[i].name,
+                    sorted_processes[i].waiting_time,
+                    process_table[k].turnaround_time);
+            log_event(log_msg);
+        } else {
+            // Still has remaining burst time - update waiting/turnaround but leave in WAITING
+            process_table[k].waiting_time = sorted_processes[i].waiting_time;
+            char log_msg[100];
+            snprintf(log_msg, sizeof(log_msg), "FCFS: %s moved to WAITING | Remaining burst: %dms",
+                    sorted_processes[i].name,
+                    process_table[k].remaining_burst_time);
+            log_event(log_msg);
+        }
     }
     // Step 5 - Display results after functions have been implemented
     print_gantt_chart(sorted_processes, n);
@@ -228,45 +243,61 @@ void run_priority() {
     printf("\n--- Running Priority Scheduling ---\n");
     int current_time = 0;
     for(int i = 0; i < num_processes; i++){
-        //Calculate timing
-        sorted_processes[i].waiting_time = current_time - sorted_processes[i].arrival_time;
-        if(sorted_processes[i].waiting_time < 0) sorted_processes[i].waiting_time = 0; // No negative waiting time
-        sorted_processes[i].turnaround_time = sorted_processes[i].waiting_time + sorted_processes[i].burst_time;
-
-        //move to running state
-        change_state(sorted_processes[i].pid, RUNNING);
-        printf("\nExecuting %s for %d ms...\n", sorted_processes[i].name, sorted_processes[i].burst_time);
-        sleep(1); // Simulate CPU burst - 1 second per process for demo purposes
-
-        //advance time
-        current_time += sorted_processes[i].burst_time;
-        //mark as terminated
-        change_state(sorted_processes[i].pid, TERMINATED);
-        free_memory_silent(sorted_processes[i].pid);
-        release_all_resources(sorted_processes[i].pid);
-
-        //Update the original process table with the new timing and state 
-        for(int k = 0; k < process_count; k++){
-            if(process_table[k].pid == sorted_processes[i].pid){
-                process_table[k].waiting_time = sorted_processes[i].waiting_time;
-                process_table[k].turnaround_time = sorted_processes[i].turnaround_time;
-                // process_table[k].state = sorted_processes[i].state;
-
-                // Remove the process from the table (shift subsequent processes)
-                for (int j = k; j < process_count - 1; j++) {
-                    process_table[j] = process_table[j + 1];
-                }
-                process_count--;
+        // Find the process in the original table
+        int k = -1;
+        for (int idx = 0; idx < process_count; idx++) {
+            if (process_table[idx].pid == sorted_processes[i].pid) {
+                k = idx;
                 break;
             }
         }
-        //Log the scheduling event
-        char log_msg[100];
-        snprintf(log_msg, sizeof(log_msg), "Priority: %s executed | Waiting: %dms | Turnaround: %dms",
-                sorted_processes[i].name,
-                sorted_processes[i].waiting_time,
-                sorted_processes[i].turnaround_time);
-        log_event(log_msg); 
+        if (k == -1) continue;
+
+        //Calculate timing
+        sorted_processes[i].waiting_time = current_time - sorted_processes[i].arrival_time;
+        if(sorted_processes[i].waiting_time < 0) sorted_processes[i].waiting_time = 0; // No negative waiting time
+
+        //move to running state
+        change_state(sorted_processes[i].pid, RUNNING);
+        
+        // Call split_burst to calculate and run appropriate slice
+        split_burst(sorted_processes[i].pid, 0);
+        printf("\nExecuting %s...\n", sorted_processes[i].name);
+        sleep(1); // Simulate CPU burst - 1 second per process for demo purposes
+
+        // Check if remaining burst time is <= 0
+        if (process_table[k].remaining_burst_time <= 0) {
+            // Terminate if done
+            change_state(sorted_processes[i].pid, TERMINATED);
+            free_memory_silent(sorted_processes[i].pid);
+            release_all_resources(sorted_processes[i].pid);
+            
+            // Update original table
+            process_table[k].waiting_time = sorted_processes[i].waiting_time;
+            process_table[k].turnaround_time = sorted_processes[i].waiting_time + sorted_processes[i].burst_time;
+            
+            // Remove from table
+            for (int j = k; j < process_count - 1; j++) {
+                process_table[j] = process_table[j + 1];
+            }
+            process_count--;
+            
+            // Log termination
+            char log_msg[100];
+            snprintf(log_msg, sizeof(log_msg), "Priority: %s executed | Waiting: %dms | Turnaround: %dms",
+                    sorted_processes[i].name,
+                    sorted_processes[i].waiting_time,
+                    process_table[k].turnaround_time);
+            log_event(log_msg);
+        } else {
+            // Still has remaining time - update waiting time and leave in WAITING
+            process_table[k].waiting_time = sorted_processes[i].waiting_time;
+            char log_msg[100];
+            snprintf(log_msg, sizeof(log_msg), "Priority: %s moved to WAITING | Remaining burst: %dms",
+                    sorted_processes[i].name,
+                    process_table[k].remaining_burst_time);
+            log_event(log_msg);
+        }
     }
     // Step 5 - Display results
     print_gantt_chart(sorted_processes, num_processes);

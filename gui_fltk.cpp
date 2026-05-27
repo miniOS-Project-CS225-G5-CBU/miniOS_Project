@@ -11,6 +11,7 @@
 #include <FL/Fl_Choice.H>
 #include <FL/Fl_Scroll.H>
 #include <FL/fl_ask.H>
+#include <FL/Fl_Slider.H>
 #include <cmath>
 #include <iostream>
 #include <vector>
@@ -19,6 +20,9 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+
+// Forward declarations
+class GanttWidget;
 
 // Include Backend Headers
 extern "C" {
@@ -103,6 +107,15 @@ static std::string latest_activity = "";
 static time_t latest_activity_time = 0;
 static bool latest_is_mem_event = false;
 
+// Global variables for resume error display
+static const char* g_resume_error_text = nullptr;
+static time_t g_resume_error_start_time = 0;
+
+static void set_resume_error() {
+    g_resume_error_text = "Unable to resume due to Lack of Complete Resources";
+    g_resume_error_start_time = time(NULL);
+}
+
 static int try_set_ready(int pid) {
     int proc_idx = find_process_by_pid(pid);
     if (proc_idx < 0) return 0;
@@ -142,7 +155,7 @@ class ProcessTable : public Fl_Table_Row {
             case 1: return process_table[row].name;
             case 2: return state_to_string(get_process_state(process_table[row].pid));
             case 3: snprintf(buf, sizeof(buf), "%d", process_table[row].priority); break;
-            case 4: snprintf(buf, sizeof(buf), "%d ms", process_table[row].burst_time); break;
+            case 4: snprintf(buf, sizeof(buf), "%d ms", get_remaining_burst_time(process_table[row].pid)); break;
             case 5: snprintf(buf, sizeof(buf), "%d", get_process_memory(process_table[row].pid)); break;
             case 7: return "Suspend";
             case 8: return "Resume";
@@ -259,8 +272,13 @@ public:
             // Check if click is within button bounds
             if (mx >= btn_x && mx <= btn_x + btn_size) {
                 if (c == 7) suspend_process(process_table[r].pid);   // Column 7 = Suspend
-                else if (c == 8) resume_process(process_table[r].pid);  // Column 8 = Resume
-                else if (c == 9) terminate_process(process_table[r].pid); // Column 9 = Terminate
+                else if (c == 8) {  // Column 8 = Resume
+                    if (!has_all_resources(process_table[r].pid)) {
+                        set_resume_error();
+                    } else {
+                        resume_process(process_table[r].pid);
+                    }
+                } else if (c == 9) terminate_process(process_table[r].pid); // Column 9 = Terminate
             }
         }
         Fl::flush();  // Redraw GUI to reflect changes
@@ -378,22 +396,41 @@ struct ProcessActionData {
 static void proc_action_btn_cb(Fl_Widget*, void* v) {
     ProcessActionData *d = (ProcessActionData*)v;
     if (d->action == 1)      suspend_process(d->pid);
-    else if (d->action == 2) resume_process(d->pid);
+    else if (d->action == 2) {
+        if (!has_all_resources(d->pid)) {
+            set_resume_error();
+        } else {
+            resume_process(d->pid);
+        }
+    }
     else if (d->action == 3) terminate_process(d->pid);
     delete d;
+}
+
+struct AllocResourceWidgets {
+    Fl_Slider *slider;
+    Fl_Int_Input *value_box;
+};
+
+static void alloc_slider_cb(Fl_Widget* w, void* v) {
+    AllocResourceWidgets *widgets = (AllocResourceWidgets*)v;
+    int val = (int)widgets->slider->value();
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", val);
+    widgets->value_box->value(buf);
 }
 
 static void alloc_submit_cb(Fl_Widget*, void* v) {
     struct AllocD {
         Fl_Window *win;
         int pid;
-        Fl_Int_Input *inputs[3];
+        AllocResourceWidgets *widgets[3];
     };
     AllocD *d = (AllocD*)v;
 
     int request[3];
     for (int i = 0; i < 3; i++)
-        request[i] = d->inputs[i] ? atoi(d->inputs[i]->value()) : 0;
+        request[i] = d->widgets[i] ? (int)d->widgets[i]->slider->value() : 0;
 
     int r = try_request_resources(d->pid, request);
     if (r == 0) {
@@ -406,6 +443,10 @@ static void alloc_submit_cb(Fl_Widget*, void* v) {
     }
 
     d->win->hide();
+    // Cleanup
+    for (int i = 0; i < 3; i++) {
+        if (d->widgets[i]) delete d->widgets[i];
+    }
     delete d;
 }
 
@@ -436,7 +477,7 @@ static void alloc_mem_submit_cb(Fl_Widget*, void* v) {
 
 static void alloc_memory_btn_cb(Fl_Widget*, void* v) {
     int pid = *(int*)v;
-    delete (int*)v;
+    delete (int*)v; //Deletes the dynamically allocated 'pid_ptr' memory 'v'
     Fl_Window *popup = new Fl_Window(280, 120, "Allocate Memory");
     popup->color(BG_COLOR);
 
@@ -469,50 +510,89 @@ static void alloc_memory_btn_cb(Fl_Widget*, void* v) {
 
 static void alloc_resources_cb(Fl_Widget*, void* v) {
     int pid = *(int*)v;
-    delete (int*)v;
+    delete (int*)v; //Deletes the dynamically allocated 'pid_ptr' memory 'v'
     int proc_idx = find_process_by_pid(pid);
 
     int declared = 0;
     for (int i = 0; i < NUM_RESOURCES; i++)
         if (max_need[proc_idx][i] > 0) declared++;
 
-    int popup_h = 55 + declared * 35;
-    Fl_Window *popup = new Fl_Window(280, popup_h, "Alloc Resources");
+    int popup_h = 75 + declared * 45;
+    Fl_Window *popup = new Fl_Window(620, popup_h, "Alloc Resources");
     popup->color(BG_COLOR);
+
+    // Column headers
+    Fl_Box *col_alloc = new Fl_Box(10, 10, 320, 20, "Allocate");
+    col_alloc->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    col_alloc->labelcolor(TEXT_PRIMARY);
+    col_alloc->labelsize(12);
+    col_alloc->labelfont(FL_HELVETICA_BOLD);
+
+    Fl_Box *col_req = new Fl_Box(360, 10, 240, 20, "Requested");
+    col_req->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    col_req->labelcolor(TEXT_PRIMARY);
+    col_req->labelsize(12);
+    col_req->labelfont(FL_HELVETICA_BOLD);
 
     struct AllocD {
         Fl_Window *win;
         int pid;
-        Fl_Int_Input *inputs[3];
+        AllocResourceWidgets *widgets[3];
     };
     AllocD *d = new AllocD;
     d->win = popup;
     d->pid = pid;
-    for (int i = 0; i < 3; i++) d->inputs[i] = NULL;
+    for (int i = 0; i < 3; i++) d->widgets[i] = NULL;
 
-    int y = 10;
+    int y = 40;
 
     for (int i = 0; i < NUM_RESOURCES; i++) {
         if (max_need[proc_idx][i] > 0) {
-            d->inputs[i] = new Fl_Int_Input(120, y, 60, 28, resource_names[i]);
-            d->inputs[i]->value("0");
-            d->inputs[i]->textcolor(TEXT_PRIMARY);
-            d->inputs[i]->textfont(FL_COURIER);
-            d->inputs[i]->color(SURFACE_COLOR);
-            d->inputs[i]->labelcolor(TEXT_PRIMARY);
-            d->inputs[i]->labelsize(11);
-            y += 35;
+            // Left column: Allocate - resource name, value box, slider
+            Fl_Box *name_box = new Fl_Box(10, y, 80, 20, resource_names[i]);
+            name_box->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+            name_box->labelcolor(TEXT_PRIMARY);
+            name_box->labelsize(11);
+
+            AllocResourceWidgets *w = new AllocResourceWidgets;
+            w->value_box = new Fl_Int_Input(100, y, 50, 22);
+            w->value_box->value("0");
+            w->value_box->textcolor(TEXT_PRIMARY);
+            w->value_box->textfont(FL_COURIER);
+            w->value_box->color(SURFACE_COLOR);
+            w->value_box->readonly(1);
+
+            int max_grant = max_need[proc_idx][i] - allocation[proc_idx][i];
+            w->slider = new Fl_Slider(160, y, 180, 22);
+            w->slider->type(FL_HOR_SLIDER);
+            w->slider->bounds(0, max_grant);
+            w->slider->step(1);
+            w->slider->value(0);
+            w->slider->callback(alloc_slider_cb, w);
+
+            d->widgets[i] = w;
+
+            // Right column: Requested - Allocated / Max
+            char info[64];
+            snprintf(info, sizeof(info), "Allocated: %d / Max: %d", allocation[proc_idx][i], max_need[proc_idx][i]);
+            Fl_Box *status_box = new Fl_Box(360, y, 240, 20);
+            status_box->copy_label(info);
+            status_box->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+            status_box->labelcolor(TEXT_SECONDARY);
+            status_box->labelsize(11);
+
+            y += 45;
         }
     }
 
     if (declared > 0) {
-        Fl_Button *submit = new Fl_Button(90, y + 5, 100, 30, "Allocate");
+        Fl_Button *submit = new Fl_Button(220, y + 5, 100, 30, "Allocate");
         submit->box(FL_RFLAT_BOX);
         submit->color(ACCENT_GREEN);
         submit->labelcolor(FL_WHITE);
         submit->callback(alloc_submit_cb, d);
     } else {
-        Fl_Box *msg = new Fl_Box(10, 15, 260, 30, "No resources declared for this process.");
+        Fl_Box *msg = new Fl_Box(10, 40, 520, 30, "No resources declared for this process.");
         msg->align(FL_ALIGN_CENTER);
         msg->labelcolor(TEXT_SECONDARY);
         msg->labelsize(11);
@@ -563,12 +643,114 @@ struct CreateProcessDialogData {
     Fl_Window *win;
     Fl_Choice *name_choice;
     Fl_Int_Input *prio_input;
+    Fl_Slider *prio_slider;
     Fl_Int_Input *burst_input;
+    Fl_Slider *burst_slider;
     Fl_Int_Input *mem_input;
+    Fl_Slider *mem_slider;
     Fl_Int_Input *veh_input;
+    Fl_Slider *veh_slider;
     Fl_Int_Input *rad_input;
+    Fl_Slider *rad_slider;
     Fl_Int_Input *med_input;
+    Fl_Slider *med_slider;
 };
+
+static void sync_prio_slider_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = (int)d->prio_slider->value();
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", val);
+    d->prio_input->value(buf);
+}
+
+static void sync_prio_input_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = atoi(d->prio_input->value());
+    if (val < 1) val = 1;
+    if (val > 3) val = 3;
+    d->prio_slider->value(val);
+}
+
+static void sync_burst_slider_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = (int)d->burst_slider->value();
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", val);
+    d->burst_input->value(buf);
+}
+
+static void sync_burst_input_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = atoi(d->burst_input->value());
+    if (val < 1) val = 1;
+    if (val > 100) val = 100;
+    d->burst_slider->value(val);
+}
+
+static void sync_mem_slider_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = (int)d->mem_slider->value();
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", val);
+    d->mem_input->value(buf);
+}
+
+static void sync_mem_input_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = atoi(d->mem_input->value());
+    if (val < 1) val = 1;
+    if (val > 1000) val = 1000;
+    d->mem_slider->value(val);
+}
+
+static void sync_veh_slider_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = (int)d->veh_slider->value();
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", val);
+    d->veh_input->value(buf);
+}
+
+static void sync_veh_input_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = atoi(d->veh_input->value());
+    if (val < 0) val = 0;
+    if (val > 5) val = 5;
+    d->veh_slider->value(val);
+}
+
+static void sync_rad_slider_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = (int)d->rad_slider->value();
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", val);
+    d->rad_input->value(buf);
+}
+
+static void sync_rad_input_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = atoi(d->rad_input->value());
+    if (val < 0) val = 0;
+    if (val > 3) val = 3;
+    d->rad_slider->value(val);
+}
+
+static void sync_med_slider_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = (int)d->med_slider->value();
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", val);
+    d->med_input->value(buf);
+}
+
+static void sync_med_input_cb(Fl_Widget* w, void* v) {
+    CreateProcessDialogData* d = (CreateProcessDialogData*)v;
+    int val = atoi(d->med_input->value());
+    if (val < 0) val = 0;
+    if (val > 4) val = 4;
+    d->med_slider->value(val);
+}
 
 
 
@@ -586,6 +768,8 @@ static const Fl_Color GANTT_COLORS[] = {
 class GanttWidget : public Fl_Widget {
     static const char* state_text;
     static Fl_Color state_color;
+    static const char* resume_error_text;
+    static time_t resume_error_start_time;
 public:
     GanttWidget(int x_pos, int y_pos, int width, int height)
         : Fl_Widget(x_pos, y_pos, width, height, 0) {}
@@ -593,6 +777,11 @@ public:
     static void set_system_state(const char* text, Fl_Color color) {
         state_text = text;
         state_color = color;
+    }
+
+    static void set_resume_error() {
+        resume_error_text = "Unable to resume due to Lack of Complete Resources";
+        resume_error_start_time = time(NULL);
     }
 
     void draw() override {
@@ -611,6 +800,29 @@ public:
         }
 
         time_t now = time(NULL);
+        
+        // Check for resume error message first
+        if (resume_error_text && resume_error_start_time != 0) {
+            double time_since_error = difftime(now, resume_error_start_time);
+            if (time_since_error < 3.0) {
+                // Show error message for first 3 seconds
+                fl_color(ACCENT_RED);
+                fl_font(FL_HELVETICA_BOLD, 21);
+                fl_draw(resume_error_text, x(), y(), w(), h(), FL_ALIGN_CENTER);
+                return;
+            } else if (time_since_error >= 3.0 && time_since_error < 8.0) {
+                // Show the resource allocation hint for next 5 seconds
+                fl_color(fl_rgb_color(0x90, 0xA4, 0xAE));
+                fl_font(FL_HELVETICA_ITALIC, 21);
+                fl_draw("Hint: Use 'Alloc Res' in the Actions column to allocate more resources.", x(), y(), w(), h(), FL_ALIGN_CENTER);
+                return;
+            } else {
+                // Clear the error after 8 seconds
+                resume_error_text = nullptr;
+                resume_error_start_time = 0;
+            }
+        }
+
         bool show_gantt = (!gantt_data.empty()) && (difftime(now, gantt_chart_time) <= 10.0);
 
         if (!show_gantt) {
@@ -846,8 +1058,11 @@ public:
     }  // end draw()
 };
 
+// Initialize static variables for GanttWidget
 const char* GanttWidget::state_text = nullptr;
 Fl_Color GanttWidget::state_color = ACCENT_GREEN;
+const char* GanttWidget::resume_error_text = nullptr;
+time_t GanttWidget::resume_error_start_time = 0;
 
 class MemoryBarWidget : public Fl_Widget {
     int hovered_block;
@@ -1174,6 +1389,11 @@ class MiniOSDashboard : public Fl_Window {
         Fl::repeat_timeout(0.2, timer_cb, v);
     }
 
+    struct MedWidgets {
+        Fl_Int_Input *input;
+        Fl_Slider *slider;
+    };
+
     static void exit_cb(Fl_Widget*, void* v) {
         log_event("System Shutdown by the User");
         Fl::wait(0.5); //Creates a delay to log the event before shutting down
@@ -1182,12 +1402,15 @@ class MiniOSDashboard : public Fl_Window {
 
     static void name_choice_cb(Fl_Widget* w, void* v) {
         Fl_Choice *choice = (Fl_Choice*)w;
-        Fl_Int_Input *med_in = (Fl_Int_Input*)v;
+        MedWidgets *med = (MedWidgets*)v;
         if (strcmp(choice->text(), "POLICE UNIT") == 0) {
-            med_in->value("0");
-            med_in->deactivate();
+            med->input->value("0");
+            med->input->deactivate();
+            med->slider->value(0);
+            med->slider->deactivate();
         } else {
-            med_in->activate();
+            med->input->activate();
+            med->slider->activate();
         }
     }
 
@@ -1225,7 +1448,7 @@ class MiniOSDashboard : public Fl_Window {
     }
 
     static void create_process_cb(Fl_Widget*, void*) {
-        Fl_Window *popup = new Fl_Window(320, 370, "Create New Process");
+        Fl_Window *popup = new Fl_Window(580, 370, "Create New Process");
         
         Fl_Choice *name_ch = new Fl_Choice(140, 20, 150, 30, "Task Name:");
         name_ch->add("AMBULANCE");
@@ -1233,27 +1456,60 @@ class MiniOSDashboard : public Fl_Window {
         name_ch->add("FIRE BRIGED");
         name_ch->value(0);
         
-        Fl_Int_Input *prio_in = new Fl_Int_Input(140, 60, 150, 30, "Priority (1-3):");
+        Fl_Int_Input *prio_in = new Fl_Int_Input(140, 60, 100, 30, "Priority (1-3):");
         prio_in->value("1");
+        Fl_Slider *prio_sl = new Fl_Slider(250, 60, 300, 30);
+        prio_sl->type(FL_HOR_SLIDER);
+        prio_sl->bounds(1, 3);
+        prio_sl->step(1);
+        prio_sl->value(1);
         
-        Fl_Int_Input *burst_in = new Fl_Int_Input(140, 100, 150, 30, "Burst Time (ms):");
+        Fl_Int_Input *burst_in = new Fl_Int_Input(140, 100, 100, 30, "Burst Time (ms):");
         burst_in->value("50");
+        Fl_Slider *burst_sl = new Fl_Slider(250, 100, 300, 30);
+        burst_sl->type(FL_HOR_SLIDER);
+        burst_sl->bounds(1, 100);
+        burst_sl->step(1);
+        burst_sl->value(50);
         
-        Fl_Int_Input *mem_in = new Fl_Int_Input(140, 140, 150, 30, "Memory (KB):");
+        Fl_Int_Input *mem_in = new Fl_Int_Input(140, 140, 100, 30, "Memory (KB):");
         mem_in->value("25");
+        Fl_Slider *mem_sl = new Fl_Slider(250, 140, 300, 30);
+        mem_sl->type(FL_HOR_SLIDER);
+        mem_sl->bounds(1, 1000);
+        mem_sl->step(1);
+        mem_sl->value(25);
         
-        Fl_Int_Input *veh_in = new Fl_Int_Input(140, 180, 150, 30, "Vehicles:");
+        Fl_Int_Input *veh_in = new Fl_Int_Input(140, 180, 100, 30, "Vehicles:");
         veh_in->value("0");
+        Fl_Slider *veh_sl = new Fl_Slider(250, 180, 300, 30);
+        veh_sl->type(FL_HOR_SLIDER);
+        veh_sl->bounds(0, 5);
+        veh_sl->step(1);
+        veh_sl->value(0);
         
-        Fl_Int_Input *rad_in = new Fl_Int_Input(140, 220, 150, 30, "Radios:");
+        Fl_Int_Input *rad_in = new Fl_Int_Input(140, 220, 100, 30, "Radios:");
         rad_in->value("0");
+        Fl_Slider *rad_sl = new Fl_Slider(250, 220, 300, 30);
+        rad_sl->type(FL_HOR_SLIDER);
+        rad_sl->bounds(0, 3);
+        rad_sl->step(1);
+        rad_sl->value(0);
         
-        Fl_Int_Input *med_in = new Fl_Int_Input(140, 260, 150, 30, "Medical Kits:");
+        Fl_Int_Input *med_in = new Fl_Int_Input(140, 260, 100, 30, "Medical Kits:");
         med_in->value("0");
+        Fl_Slider *med_sl = new Fl_Slider(250, 260, 300, 30);
+        med_sl->type(FL_HOR_SLIDER);
+        med_sl->bounds(0, 4);
+        med_sl->step(1);
+        med_sl->value(0);
         
-        name_ch->callback(name_choice_cb, med_in);
+        MedWidgets *med_widgets = new MedWidgets;
+        med_widgets->input = med_in;
+        med_widgets->slider = med_sl;
+        name_ch->callback(name_choice_cb, med_widgets);
         
-        Fl_Button *submit = new Fl_Button(110, 310, 100, 30, "Submit");
+        Fl_Button *submit = new Fl_Button(240, 310, 100, 30, "Submit");
         submit->box(FL_RFLAT_BOX);
         submit->color(ACCENT_BLUE);
         submit->labelcolor(FL_WHITE);
@@ -1262,11 +1518,31 @@ class MiniOSDashboard : public Fl_Window {
         data->win = popup;
         data->name_choice = name_ch;
         data->prio_input = prio_in;
+        data->prio_slider = prio_sl;
         data->burst_input = burst_in;
+        data->burst_slider = burst_sl;
         data->mem_input = mem_in;
+        data->mem_slider = mem_sl;
         data->veh_input = veh_in;
+        data->veh_slider = veh_sl;
         data->rad_input = rad_in;
+        data->rad_slider = rad_sl;
         data->med_input = med_in;
+        data->med_slider = med_sl;
+
+        // Link sliders and inputs to callbacks
+        prio_sl->callback(sync_prio_slider_cb, data);
+        prio_in->callback(sync_prio_input_cb, data);
+        burst_sl->callback(sync_burst_slider_cb, data);
+        burst_in->callback(sync_burst_input_cb, data);
+        mem_sl->callback(sync_mem_slider_cb, data);
+        mem_in->callback(sync_mem_input_cb, data);
+        veh_sl->callback(sync_veh_slider_cb, data);
+        veh_in->callback(sync_veh_input_cb, data);
+        rad_sl->callback(sync_rad_slider_cb, data);
+        rad_in->callback(sync_rad_input_cb, data);
+        med_sl->callback(sync_med_slider_cb, data);
+        med_in->callback(sync_med_input_cb, data);
         
         submit->callback(submit_process_cb, data);
         
@@ -1279,50 +1555,85 @@ class MiniOSDashboard : public Fl_Window {
         SchedRunState *s = (SchedRunState*)v;
         PCB *p = &s->snapshot[s->current];
 
+        // Find the process in the original table
+        int k = -1;
+        for (int idx = 0; idx < process_count; idx++) {
+            if (process_table[idx].pid == p->pid) {
+                k = idx;
+                break;
+            }
+        }
+
         char buf[200];
-        snprintf(buf, sizeof(buf), "@b%s [PID %d] >>> RUNNING (%d ms) <<<",
-                 p->name, p->pid, p->burst_time);
+        snprintf(buf, sizeof(buf), "@b%s [PID %d] >>> RUNNING <<<",
+                 p->name, p->pid);
         s->browser->add(buf);
         s->browser->bottomline(s->browser->size());
 
         change_state(p->pid, RUNNING);
+        split_burst(p->pid, 0);
 
-        Fl::repeat_timeout(p->burst_time / 1000.0, sched_complete_cb, s);
+        // Use 1 second for simulation
+        Fl::repeat_timeout(1.0, sched_complete_cb, s);
     }
 
     static void sched_complete_cb(void* v) {
         SchedRunState *s = (SchedRunState*)v;
         PCB *p = &s->snapshot[s->current];
 
-        int wt = s->cur_time - p->arrival_time;
-        if (wt < 0) wt = 0;
-        int tat = wt + p->burst_time;
-        p->waiting_time = wt;
-        p->turnaround_time = tat;
-        s->cur_time += p->burst_time;
-
-        char buf[200];
-        snprintf(buf, sizeof(buf), "  %s [PID %d] COMPLETED (wait %d ms, turnaround %d ms)",
-                 p->name, p->pid, wt, tat);
-        s->browser->add(buf);
-        s->browser->bottomline(s->browser->size());
-
-        change_state(p->pid, TERMINATED);
-        free_memory_silent(p->pid);
-        release_all_resources(p->pid);
-
-        for (int k = 0; k < process_count; k++) {
-            if (process_table[k].pid == p->pid) {
-                for (int j = k; j < process_count - 1; j++)
-                    process_table[j] = process_table[j + 1];
-                process_count--;
+        // Find the process in the original table
+        int k = -1;
+        for (int idx = 0; idx < process_count; idx++) {
+            if (process_table[idx].pid == p->pid) {
+                k = idx;
                 break;
             }
         }
 
-        char log_msg[100];
-        snprintf(log_msg, sizeof(log_msg), "Scheduler: %s executed (%d ms)", p->name, p->burst_time);
-        log_event(log_msg);
+        char buf[200];
+        if (k != -1 && process_table[k].remaining_burst_time <= 0) {
+            // Terminate if done
+            int wt = s->cur_time - p->arrival_time;
+            if (wt < 0) wt = 0;
+            int tat = wt + p->burst_time;
+            p->waiting_time = wt;
+            p->turnaround_time = tat;
+            s->cur_time += p->burst_time;
+            
+            snprintf(buf, sizeof(buf), "  %s [PID %d] COMPLETED (wait %d ms, turnaround %d ms)",
+                     p->name, p->pid, wt, tat);
+            s->browser->add(buf);
+            s->browser->bottomline(s->browser->size());
+            
+            change_state(p->pid, TERMINATED);
+            free_memory_silent(p->pid);
+            release_all_resources(p->pid);
+            
+            for (int j = k; j < process_count - 1; j++) {
+                process_table[j] = process_table[j + 1];
+            }
+            process_count--;
+            
+            char log_msg[100];
+            snprintf(log_msg, sizeof(log_msg), "Scheduler: %s executed (%d ms)", p->name, p->burst_time);
+            log_event(log_msg);
+        } else {
+            // Still has remaining burst time - move to WAITING
+            int wt = s->cur_time - p->arrival_time;
+            if (wt < 0) wt = 0;
+            p->waiting_time = wt;
+            s->cur_time += (p->burst_time - process_table[k].remaining_burst_time);
+            
+            snprintf(buf, sizeof(buf), "  %s [PID %d] MOVED TO WAITING (remaining %d ms)",
+                     p->name, p->pid, process_table[k].remaining_burst_time);
+            s->browser->add(buf);
+            s->browser->bottomline(s->browser->size());
+            
+            char log_msg[100];
+            snprintf(log_msg, sizeof(log_msg), "Scheduler: %s moved to WAITING (remaining %d ms)",
+                     p->name, process_table[k].remaining_burst_time);
+            log_event(log_msg);
+        }
 
         s->current++;
 
@@ -1475,7 +1786,13 @@ class MiniOSDashboard : public Fl_Window {
         PidData *d = (PidData*)v;
         int pid = atoi(d->pid_in->value());
         if (d->action == 0)      suspend_process(pid);
-        else if (d->action == 1) resume_process(pid);
+        else if (d->action == 1) {
+            if (!has_all_resources(pid)) {
+                set_resume_error();
+            } else {
+                resume_process(pid);
+            }
+        }
         else                     terminate_process(pid);
         d->win->hide();
         delete d;

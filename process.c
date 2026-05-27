@@ -27,6 +27,11 @@ int get_process_memory(int pid) {
     return idx != -1 ? process_table[idx].memory_required : -1;
 }
 
+int get_remaining_burst_time(int pid) {
+    int idx = find_process_by_pid(pid);
+    return idx != -1 ? process_table[idx].remaining_burst_time : -1;
+}
+
 const char* state_to_string(ProcessState state) {
     switch (state) {
         case NEW: return "New";
@@ -53,6 +58,7 @@ int create_process(const char* name, int priority, int burst_time, int memory_re
     new_process.name[29] = '\0';
     new_process.priority = priority;
     new_process.burst_time = burst_time;
+    new_process.remaining_burst_time = burst_time;
     new_process.memory_required = memory_required;
     
     new_process.arrival_time = arrival_counter;
@@ -209,4 +215,40 @@ void resume_process(int pid) {
     }
     error_output("Error: Process %d not found.\n", pid);
     PAUSE_SCREEN();
+}
+
+void split_burst(int pid, int slice) {
+    int idx = find_process_by_pid(pid);
+    if (idx == -1) {
+        error_output("Process with PID %d not found.\n", pid);
+        return;
+    }
+    if (process_table[idx].state != RUNNING) {
+        error_output("Process with PID %d is not in RUNNING state.\n", pid);
+        return;
+    }
+
+    // Calculate total allocated and total requested resources
+    int total_allocated = 0;
+    int total_requested = 0;
+    for (int i = 0; i < NUM_RESOURCES; i++) {
+        total_allocated += allocation[idx][i];
+        total_requested += max_need[idx][i];
+    }
+
+    // Calculate the percentage of resources allocated
+    double resource_percentage = 0.0;
+    if (total_requested > 0) {
+        resource_percentage = (double)total_allocated / (double)total_requested;
+    }
+
+    // Calculate the burst slice to use (resource_percentage * remaining_burst_time)
+    int burst_slice = (int)(resource_percentage * process_table[idx].remaining_burst_time);
+    if (burst_slice < 1) burst_slice = 1; // Ensure at least 1ms runs
+
+    // Subtract the calculated slice from remaining burst time
+    process_table[idx].remaining_burst_time -= burst_slice;
+
+    printf("[LOG] Event: 1 vehicle has been dispatched.\n");
+    change_state(pid, WAITING);
 }

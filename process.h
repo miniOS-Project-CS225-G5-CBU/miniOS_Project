@@ -19,6 +19,7 @@ typedef struct              // Process Control Block (PCB) structure
     char name[30];
     int priority;
     int burst_time;
+    int remaining_burst_time;
     int arrival_time;
     int waiting_time;
     int turnaround_time;
@@ -37,11 +38,13 @@ const char* state_to_string(ProcessState state);
 int find_process_by_pid(int pid);
 ProcessState get_process_state(int pid);
 int get_process_memory(int pid);
+int get_remaining_burst_time(int pid);
 int create_process(const char* name, int priority, int burst_time, int memory_required);
 void display_process_table();
 void change_state(int pid, ProcessState new_state);
 void terminate_process(int pid);
 void suspend_process(int pid);
 void resume_process(int pid);
+void split_burst(int pid, int slice);
 
 #endif

@@ -1,6 +1,6 @@
 CXX = g++
 CC = gcc
-CXXFLAGS = $(shell fltk-config --cxxflags) -I.
+CXXFLAGS = $(shell fltk-config --cxxflags) -I. -std=c++11
 CFLAGS = -Wall -Wextra -g -I.
 CFLAGS_GUI = -Wall -Wextra -g -I. -DGUI_MODE
 LDFLAGS = $(shell fltk-config --ldflags)

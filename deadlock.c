@@ -60,7 +60,7 @@ int is_safe_state() {
     for (int i = 0; i < MAX_PROCESSES; i++) {
         int found = 0;
         for (int k = 0; k < process_count; k++) {
-            if ((process_table[k].pid - 101) == i) {
+            if (PID_TO_INDEX(process_table[k].pid) == i) {
                 found = 1;
                 break;
             }
@@ -96,7 +96,7 @@ int is_safe_state() {
     for (int i = 0; i < MAX_PROCESSES; i++) {
         if (finish[i] == 0) {
             for (int k = 0; k < process_count; k++) {
-                if (process_table[k].pid - 101 == i) {
+                if (PID_TO_INDEX(process_table[k].pid) == i) {
                     for (int j = 0; j < NUM_RESOURCES; j++) {
                         if (need[i][j] > work[j]) {
                             snprintf(unsafe_reason, sizeof(unsafe_reason), "%s needs %d %s (only %d %s avail)", 
@@ -117,7 +117,7 @@ int is_safe_state() {
 // SET MAX NEED (called by GUI at process creation)
 // ============================================================
 void set_max_need(int pid, int need[]) {
-    int proc_index = pid - 101;
+    int proc_index = PID_TO_INDEX(pid);
     if (proc_index < 0 || proc_index >= MAX_PROCESSES) return;
     for (int j = 0; j < NUM_RESOURCES; j++) {
         max_need[proc_index][j] = need[j];
@@ -129,7 +129,7 @@ void set_max_need(int pid, int need[]) {
 // Returns: 1 = granted (safe), 0 = denied (would deadlock), -1 = error
 // ============================================================
 int try_request_resources(int pid, int request[]) {
-    int proc_index = pid - 101;
+    int proc_index = PID_TO_INDEX(pid);
 
     if (proc_index < 0 || proc_index >= MAX_PROCESSES) {
         error_output("Error: PID %d is out of bounds.\n", pid);
@@ -210,8 +210,13 @@ int try_request_resources(int pid, int request[]) {
 // REQUEST RESOURCES (console version with blocking I/O)
 // ============================================================
 void release_all_resources(int pid) {
-    int proc_index = pid - 101;
-    if (proc_index < 0 || proc_index >= MAX_PROCESSES) return;
+    int proc_index = PID_TO_INDEX(pid);
+    if (proc_index < 0 || proc_index >= MAX_PROCESSES) {
+        char log_msg[150];
+        snprintf(log_msg, sizeof(log_msg), "Attempt to release resources failed: PID %d out of bounds", pid);
+        log_event(log_msg);
+        return;
+    }
 
     int released[NUM_RESOURCES];
     for (int j = 0; j < NUM_RESOURCES; j++) {
@@ -228,7 +233,7 @@ void release_all_resources(int pid) {
 }
 
 void request_resources(int pid, int request[]) {
-    int proc_index = pid - 101;
+    int proc_index = PID_TO_INDEX(pid);
 
     if (proc_index < 0 || proc_index >= MAX_PROCESSES) {
         error_output("Error: PID %d is out of bounds.\n", pid);
@@ -290,7 +295,7 @@ void display_resource_table() {
     for (int j = 0; j < NUM_RESOURCES; j++) printf("%-15s", resource_names[j]);
     printf("\n");
     for (int i = 0; i < process_count; i++) {
-        int idx = process_table[i].pid - 101;
+        int idx = PID_TO_INDEX(process_table[i].pid);
         printf("%-15s", process_table[i].name);
         for (int j = 0; j < NUM_RESOURCES; j++) {
             printf("%-15d", allocation[idx][j]);
@@ -304,7 +309,7 @@ void display_resource_table() {
     for (int j = 0; j < NUM_RESOURCES; j++) printf("%-15s", resource_names[j]);
     printf("\n");
     for (int i = 0; i < process_count; i++) {
-        int idx = process_table[i].pid - 101;
+        int idx = PID_TO_INDEX(process_table[i].pid);
         printf("%-15s", process_table[i].name);
         for (int j = 0; j < NUM_RESOURCES; j++) {
             printf("%-15d", max_need[idx][j]);
@@ -318,7 +323,7 @@ void display_resource_table() {
     for (int j = 0; j < NUM_RESOURCES; j++) printf("%-15s", resource_names[j]);
     printf("\n");
     for (int i = 0; i < process_count; i++) {
-        int idx = process_table[i].pid - 101;
+        int idx = PID_TO_INDEX(process_table[i].pid);
         printf("%-15s", process_table[i].name);
         for (int j = 0; j < NUM_RESOURCES; j++) {
             printf("%-15d", max_need[idx][j] - allocation[idx][j]);
@@ -340,4 +345,14 @@ void display_resource_table() {
         printf("System State: UNSAFE — %s\n", unsafe_reason);
     }
     printf("====================================================================\n");
+}
+
+int has_all_resources(int pid) {
+    int idx = PID_TO_INDEX(pid);
+    for (int i = 0; i < NUM_RESOURCES; i++) {
+        if (allocation[idx][i] < max_need[idx][i]) {
+            return 0;  // Not all resources allocated
+        }
+    }
+    return 1;  // All resources fully allocated
 }
