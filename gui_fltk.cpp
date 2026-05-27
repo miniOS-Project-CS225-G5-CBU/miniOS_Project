@@ -11,6 +11,7 @@
 #include <FL/Fl_Choice.H>
 #include <FL/Fl_Scroll.H>
 #include <FL/fl_ask.H>
+#include <cmath>
 #include <iostream>
 #include <vector>
 #include <string>
@@ -127,9 +128,16 @@ static const Fl_Color GANTT_COLORS[] = {
 };
 
 class GanttWidget : public Fl_Widget {
+    static const char* state_text;
+    static Fl_Color state_color;
 public:
     GanttWidget(int x_pos, int y_pos, int width, int height)
         : Fl_Widget(x_pos, y_pos, width, height, 0) {}
+
+    static void set_system_state(const char* text, Fl_Color color) {
+        state_text = text;
+        state_color = color;
+    }
 
     void draw() override {
         fl_draw_box(FL_RFLAT_BOX, x(), y(), w(), h(), fl_rgb_color(0x15, 0x1B, 0x24));
@@ -138,6 +146,13 @@ public:
         fl_color(fl_rgb_color(0xE0, 0xE0, 0xE0));
         fl_font(FL_HELVETICA_BOLD, 13);
         fl_draw("Live Activities", x() + 15, y() + 20);
+
+        // System State (bottom-center) — drawn early to avoid early returns
+        if (state_text) {
+            fl_font(FL_HELVETICA_BOLD, 14);
+            fl_color(state_color);
+            fl_draw(state_text, x(), y() + h() - 22, w(), 0, FL_ALIGN_CENTER);
+        }
 
         if (gantt_data.empty()) {
             fl_color(fl_rgb_color(0x90, 0xA4, 0xAE));
@@ -246,6 +261,9 @@ public:
     }  // end draw()
 };
 
+const char* GanttWidget::state_text = nullptr;
+Fl_Color GanttWidget::state_color = ACCENT_GREEN;
+
 class MemoryBarWidget : public Fl_Widget {
     int hovered_block;
 public:
@@ -268,10 +286,11 @@ public:
         const int SEP = 3;
 
         MemoryBlock *curr = memory_list;
-        int total_size = 0, num_blocks = 0;
-        while (curr) { total_size += curr->size; num_blocks++; curr = curr->next; }
+        double total_sqrt = 0;
+        int num_blocks = 0;
+        while (curr) { total_sqrt += std::sqrt((double)curr->size); num_blocks++; curr = curr->next; }
 
-        if (total_size == 0) {
+        if (total_sqrt == 0) {
             fl_color(TEXT_SECONDARY);
             fl_font(FL_HELVETICA, 11);
             fl_draw("No memory blocks", bar_x, bar_y + bar_h / 2 + 4);
@@ -288,7 +307,8 @@ public:
         int bx = bar_x;
         int idx = 0;
         while (curr) {
-            int bw = (int)((float)curr->size / total_size * draw_w);
+            double sqrt_size = std::sqrt((double)curr->size);
+            int bw = (int)(sqrt_size / total_sqrt * draw_w);
             if (bw < 2) bw = 2;
             if (bx + bw > bar_x + draw_w + idx * SEP) bw = bar_x + draw_w + idx * SEP - bx;
 
@@ -364,17 +384,19 @@ private:
 
         const int SEP = 3;
         MemoryBlock *curr = memory_list;
-        int total = 0, num = 0;
+        double total_sqrt = 0;
+        int num = 0;
         MemoryBlock *t = memory_list;
-        while (t) { total += t->size; num++; t = t->next; }
-        if (total == 0) return -1;
+        while (t) { total_sqrt += std::sqrt((double)t->size); num++; t = t->next; }
+        if (total_sqrt == 0) return -1;
 
         int draw_w = bar_w - (num - 1) * SEP;
         if (draw_w < num) draw_w = num;
 
         int rel = mx - bar_x, pos = 0, idx = 0;
         while (curr) {
-            int bw = (int)((float)curr->size / total * draw_w);
+            double sqrt_size = std::sqrt((double)curr->size);
+            int bw = (int)(sqrt_size / total_sqrt * draw_w);
             if (bw < 2) bw = 2;
             if (pos + bw > draw_w) bw = draw_w - pos;
             if (rel >= pos && rel < pos + bw) return idx;
@@ -496,8 +518,6 @@ class MiniOSDashboard : public Fl_Window {
     ProcessBrowser *proc_table;
     Fl_Browser *event_stream;
     MemoryBarWidget *mem_bar;
-    Fl_Box *res_labels[3];
-    Fl_Box *system_state_label;
     GanttWidget *gantt_widget;
     std::streampos last_log_pos = 0;
 
@@ -518,22 +538,13 @@ class MiniOSDashboard : public Fl_Window {
             proc_table->add(buf);
         }
 
-        // Update Resources
-        char res_buf[64];
-        sprintf(res_buf, "Vehicles: %d", available[0]);
-        res_labels[0]->copy_label(res_buf);
-        sprintf(res_buf, "Radios: %d", available[1]);
-        res_labels[1]->copy_label(res_buf);
-        sprintf(res_buf, "Medical Kits: %d", available[2]);
-        res_labels[2]->copy_label(res_buf);
         
         if (is_safe_state()) {
-            system_state_label->copy_label("System State: SAFE");
-            system_state_label->labelcolor(ACCENT_GREEN);
+            GanttWidget::set_system_state("System State: SAFE", ACCENT_GREEN);
         } else {
-            system_state_label->copy_label("System State: UNSAFE");
-            system_state_label->labelcolor(ACCENT_RED);
+            GanttWidget::set_system_state("System State: UNSAFE", ACCENT_RED);
         }
+        gantt_widget->redraw();
 
         // Update Memory Bar
         mem_bar->redraw();
@@ -941,6 +952,44 @@ class MiniOSDashboard : public Fl_Window {
         }
     }
 
+    static void resources_cb(Fl_Widget*, void*) {
+        Fl_Window *win = new Fl_Window(300, 180, "Resources");
+        win->color(BG_COLOR);
+
+        char buf[64];
+
+        snprintf(buf, sizeof(buf), "Vehicles: %d", available[0]);
+        Fl_Box *veh = new Fl_Box(30, 30, 240, 25, "");
+        veh->copy_label(buf);
+        veh->labelcolor(TEXT_PRIMARY);
+        veh->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+        veh->labelsize(16);
+
+        snprintf(buf, sizeof(buf), "Radios: %d", available[1]);
+        Fl_Box *rad = new Fl_Box(30, 65, 240, 25, "");
+        rad->copy_label(buf);
+        rad->labelcolor(TEXT_PRIMARY);
+        rad->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+        rad->labelsize(16);
+
+        snprintf(buf, sizeof(buf), "Medical Kits: %d", available[2]);
+        Fl_Box *med = new Fl_Box(30, 100, 240, 25, "");
+        med->copy_label(buf);
+        med->labelcolor(TEXT_PRIMARY);
+        med->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+        med->labelsize(16);
+
+        Fl_Button *close = new Fl_Button(100, 140, 100, 28, "Close");
+        close->box(FL_RFLAT_BOX);
+        close->color(ACCENT_RED);
+        close->labelcolor(FL_WHITE);
+        close->callback(close_log_viewer_cb, win);
+
+        win->end();
+        win->set_modal();
+        win->show();
+    }
+
     static void mem_stats_cb(Fl_Widget*, void*) {
         Fl_Window *win = new Fl_Window(1000, 700, "Memory Statistics");
         win->color(BG_COLOR);
@@ -1049,6 +1098,12 @@ public:
         off_btn->labelcolor(FL_WHITE);
         off_btn->callback(exit_cb, this);
 
+        Fl_Button *resources_btn = new Fl_Button(620, 20, 105, 30, "Resources");
+        resources_btn->box(FL_RFLAT_BOX);
+        resources_btn->color(ACCENT_BLUE);
+        resources_btn->labelcolor(FL_WHITE);
+        resources_btn->callback(resources_cb);
+
         Fl_Button *mem_stats_btn = new Fl_Button(730, 20, 120, 30, "Mem Stats");
         mem_stats_btn->box(FL_RFLAT_BOX);
         mem_stats_btn->color(ACCENT_BLUE);
@@ -1086,17 +1141,6 @@ public:
         StyledBox *proc_box = new StyledBox(20, 315, 700, 245, "Process Widget");
         proc_table = new ProcessBrowser(35, 355, 670, 185);
         
-        // Resource Widget
-        StyledBox *res_box = new StyledBox(740, 310, 210, 155, "Resources");
-        res_labels[0] = new Fl_Box(755, 345, 180, 20, "Vehicles: -"); res_labels[0]->labelcolor(TEXT_SECONDARY); res_labels[0]->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
-        res_labels[1] = new Fl_Box(755, 370, 180, 20, "Radios: -"); res_labels[1]->labelcolor(TEXT_SECONDARY); res_labels[1]->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
-        res_labels[2] = new Fl_Box(755, 395, 180, 20, "Medical Kits: -"); res_labels[2]->labelcolor(TEXT_SECONDARY); res_labels[2]->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
-        
-        system_state_label = new Fl_Box(755, 425, 180, 25, "System State: SAFE");
-        system_state_label->labelfont(FL_HELVETICA_BOLD);
-        system_state_label->labelcolor(ACCENT_GREEN);
-        system_state_label->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
-
         // Queue Widgets
         StyledBox *ready_q = new StyledBox(960, 310, 220, 145, "Process Management");
 
