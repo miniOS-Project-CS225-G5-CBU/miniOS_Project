@@ -11,6 +11,7 @@ char resource_names[NUM_RESOURCES][20] = {"Vehicles", "Radios", "Medical Kits"};
 int  available[NUM_RESOURCES];
 int  allocation[MAX_PROCESSES][NUM_RESOURCES];
 int  max_need[MAX_PROCESSES][NUM_RESOURCES];
+char unsafe_reason[256] = "";
 
 // ============================================================
 // INIT RESOURCES
@@ -93,7 +94,21 @@ int is_safe_state() {
 
     // check if all processes finished
     for (int i = 0; i < MAX_PROCESSES; i++) {
-        if (finish[i] == 0) return 0;
+        if (finish[i] == 0) {
+            for (int k = 0; k < process_count; k++) {
+                if (process_table[k].pid - 101 == i) {
+                    for (int j = 0; j < NUM_RESOURCES; j++) {
+                        if (need[i][j] > work[j]) {
+                            sprintf(unsafe_reason, "%s needs %d %s (only %d %s avail)", 
+                                process_table[k].name, need[i][j], resource_names[j], work[j], resource_names[j]);
+                            return 0;
+                        }
+                    }
+                }
+            }
+            sprintf(unsafe_reason, "Deadlock risk detected");
+            return 0;
+        }
     }
     return 1;
 }
@@ -304,7 +319,7 @@ void display_resource_table() {
     if (is_safe_state()) {
         printf("System State: SAFE\n");
     } else {
-        printf("System State: UNSAFE — Deadlock risk detected\n");
+        printf("System State: UNSAFE — %s\n", unsafe_reason);
     }
     printf("====================================================================\n");
 }

@@ -11,6 +11,9 @@ extern char resource_names[NUM_RESOURCES][20];
 // Available units of each resource type
 extern int available[NUM_RESOURCES];
 
+// Reason for unsafe state
+extern char unsafe_reason[256];
+
 // How much each process has currently been allocated
 // allocation[pid][resource_type] = units allocated
 extern int allocation[MAX_PROCESSES][NUM_RESOURCES];

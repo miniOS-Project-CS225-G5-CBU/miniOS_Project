@@ -148,7 +148,6 @@ int main(){
                                     printf(RED"Allocation failed. Process %d remains in NEW state.\n"RST, pid_alloc);
                                 }
                             }
-                            PAUSE_SCREEN();
                         }
                     } else if(memory_menu_choice == 5){
                         int pid_t, va;
