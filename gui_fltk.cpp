@@ -59,6 +59,8 @@ public:
 };
 
 static void show_process_popup(int pid);
+static void alloc_resources_cb(Fl_Widget*, void* v);
+static void alloc_memory_btn_cb(Fl_Widget*, void* v);
 
 // Process Table using Fl_Table_Row with Actions column
 class ProcessTable : public Fl_Table_Row {
@@ -95,15 +97,15 @@ public:
     ProcessTable(int x_pos, int y_pos, int width, int height)
         : Fl_Table_Row(x_pos, y_pos, width, height, 0) {
         col_widths[0] = 70;
-        col_widths[1] = 250;
+        col_widths[1] = 230;
         col_widths[2] = 90;
         col_widths[3] = 70;
-        col_widths[4] = 80;
-        col_widths[5] = 80;
-        col_widths[6] = 160;
-        col_widths[7] = 90;
-        col_widths[8] = 90;
-        col_widths[9] = 150;
+        col_widths[4] = 100;
+        col_widths[5] = 100;
+        col_widths[6] = 230;
+        col_widths[7] = 80;
+        col_widths[8] = 80;
+        col_widths[9] = 80;
         headers[0] = "PID";
         headers[1] = "Task Name";
         headers[2] = "State";
@@ -135,13 +137,44 @@ public:
         int r = t->callback_row();
         int c = t->callback_col();
         if (c == 6 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
-            show_process_popup(process_table[r].pid);
-        } else if (c == 7 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
-            suspend_process(process_table[r].pid);
-        } else if (c == 8 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
-            resume_process(process_table[r].pid);
-        } else if (c == 9 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
-            terminate_process(process_table[r].pid);
+            int mx = Fl::event_x();
+            int cx, cy, cw, ch;
+            t->find_cell(CONTEXT_CELL, r, c, cx, cy, cw, ch);
+            int rel_x = mx - cx;
+            int has_max = 0;
+            for (int i = 0; i < NUM_RESOURCES; i++)
+                if (max_need[r][i] > 0) { has_max = 1; break; }
+            
+            int bw = cw / 2 - 4;
+            if (has_max) {
+                if (rel_x >= 2 && rel_x <= 2 + bw) {
+                    int *pid_ptr = new int;
+                    *pid_ptr = process_table[r].pid;
+                    alloc_resources_cb(NULL, pid_ptr);
+                } else if (rel_x >= 2 + bw + 4 && rel_x <= 2 + bw + 4 + bw) {
+                    int *pid_ptr = new int;
+                    *pid_ptr = process_table[r].pid;
+                    alloc_memory_btn_cb(NULL, pid_ptr);
+                }
+            } else {
+                int start_x = (cw - bw) / 2;
+                if (rel_x >= start_x && rel_x <= start_x + bw) {
+                    int *pid_ptr = new int;
+                    *pid_ptr = process_table[r].pid;
+                    alloc_memory_btn_cb(NULL, pid_ptr);
+                }
+            }
+        } else if (c >= 7 && c <= 9 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
+            int mx = Fl::event_x();
+            int cx, cy, cw, ch;
+            t->find_cell(CONTEXT_CELL, r, c, cx, cy, cw, ch);
+            int btn_size = ch - 4;
+            int btn_x = cx + (cw - btn_size) / 2;
+            if (mx >= btn_x && mx <= btn_x + btn_size) {
+                if (c == 7) suspend_process(process_table[r].pid);
+                else if (c == 8) resume_process(process_table[r].pid);
+                else if (c == 9) terminate_process(process_table[r].pid);
+            }
         }
         Fl::flush();
     }
@@ -153,7 +186,13 @@ public:
                 fl_draw_box(FL_FLAT_BOX, cx, cy, cw, ch, fl_rgb_color(0x1A, 0x22, 0x2E));
                 fl_color(TEXT_PRIMARY);
                 fl_font(FL_HELVETICA_BOLD, 11);
-                fl_draw(headers[col], cx + 4, cy + ch - 6);
+                if (col >= 6) {
+                    int tw = 0, th = 0;
+                    fl_measure(headers[col], tw, th);
+                    fl_draw(headers[col], cx + (cw - tw) / 2, cy + ch - 6);
+                } else {
+                    fl_draw(headers[col], cx + 4, cy + ch - 6);
+                }
             }
             break;
 
@@ -166,7 +205,18 @@ public:
                 fl_font(FL_COURIER, 11);
                 fl_draw(cell_text(row, col), cx + 4, cy + ch - 6);
             } else if (col == 6) {
-                draw_btn(cx + 4, cy + 2, 88, ch - 4, "Manage", ACCENT_BLUE);
+                int has_max = 0;
+                if (row >= 0 && row < process_count) {
+                    for (int i = 0; i < NUM_RESOURCES; i++)
+                        if (max_need[row][i] > 0) { has_max = 1; break; }
+                }
+                int bw = cw / 2 - 4;
+                if (has_max) {
+                    draw_btn(cx + 2, cy + 2, bw, ch - 4, "Alloc Res", ACCENT_GREEN);
+                    draw_btn(cx + 2 + bw + 4, cy + 2, bw, ch - 4, "Alloc Mem", ACCENT_BLUE);
+                } else {
+                    draw_btn(cx + (cw - bw) / 2, cy + 2, bw, ch - 4, "Alloc Mem", ACCENT_BLUE);
+                }
             } else if (col == 7) {
                 int btn_size = ch - 4;
                 int btn_x = cx + (cw - btn_size) / 2;
@@ -883,6 +933,17 @@ class MiniOSDashboard : public Fl_Window {
         ((Fl_Window*)v)->hide();
     }
 
+    static void name_choice_cb(Fl_Widget* w, void* v) {
+        Fl_Choice *choice = (Fl_Choice*)w;
+        Fl_Int_Input *med_in = (Fl_Int_Input*)v;
+        if (strcmp(choice->text(), "POLICE UNIT") == 0) {
+            med_in->value("0");
+            med_in->deactivate();
+        } else {
+            med_in->activate();
+        }
+    }
+
     static void submit_process_cb(Fl_Widget*, void* v) {
         CreateProcessDialogData *data = (CreateProcessDialogData*)v;
         
@@ -895,8 +956,9 @@ class MiniOSDashboard : public Fl_Window {
         int med = atoi(data->med_input->value());
         
         if (prio <= 0) prio = 1;
-        if (burst <= 0) burst = 1000;
-        if (mem <= 0) mem = 16;
+        if (burst <= 0) burst = 50;
+        if (burst > 100) burst = 100;
+        if (mem <= 0) mem = 25;
         if (veh < 0) veh = 0;
         if (rad < 0) rad = 0;
         if (med < 0) med = 0;
@@ -931,10 +993,10 @@ class MiniOSDashboard : public Fl_Window {
         prio_in->value("1");
         
         Fl_Int_Input *burst_in = new Fl_Int_Input(140, 100, 150, 30, "Burst Time (ms):");
-        burst_in->value("1000");
+        burst_in->value("50");
         
         Fl_Int_Input *mem_in = new Fl_Int_Input(140, 140, 150, 30, "Memory (KB):");
-        mem_in->value("256");
+        mem_in->value("25");
         
         Fl_Int_Input *veh_in = new Fl_Int_Input(140, 180, 150, 30, "Vehicles:");
         veh_in->value("0");
@@ -944,6 +1006,8 @@ class MiniOSDashboard : public Fl_Window {
         
         Fl_Int_Input *med_in = new Fl_Int_Input(140, 260, 150, 30, "Medical Kits:");
         med_in->value("0");
+        
+        name_ch->callback(name_choice_cb, med_in);
         
         Fl_Button *submit = new Fl_Button(110, 310, 100, 30, "Submit");
         submit->box(FL_RFLAT_BOX);
