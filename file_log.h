@@ -16,7 +16,7 @@ typedef void (*error_handler_fn)(const char* msg);
 void set_error_handler(error_handler_fn handler);
 void error_output(const char* format, ...);
 void init_logger();
-void log_event(char* message);
+void log_event(const char* message);
 void view_log();
 void clear_log();
 void dbzSpinnerLoading();

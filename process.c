@@ -67,7 +67,7 @@ int create_process(const char* name, int priority, int burst_time, int memory_re
 
     //Log the creation
     char log_msg[150];
-    sprintf(log_msg, "Process %s created | PID: %d | Priority: %d | Burst Time: %d ms | Memory: %d KB", new_process.name, new_process.pid, new_process.priority, new_process.burst_time, new_process.memory_required);
+    snprintf(log_msg, sizeof(log_msg), "Process %s created | PID: %d | Priority: %d | Burst Time: %d ms | Memory: %d KB", new_process.name, new_process.pid, new_process.priority, new_process.burst_time, new_process.memory_required);
     log_event(log_msg);
 
     printf(GRN"\nTask %s created successfully with PID %d. \n"RST, new_process.name, new_process.pid);
@@ -109,7 +109,7 @@ void change_state(int pid, ProcessState new_state) {
     for (int i = 0; i < process_count; i++) {
         if (process_table[i].pid == pid) {
             char log_msg[150];
-            sprintf(log_msg, "Process %s state changed: %s -> %s",
+            snprintf(log_msg, sizeof(log_msg), "Process %s state changed: %s -> %s",
                     process_table[i].name,
                     state_to_string(process_table[i].state),
                     state_to_string(new_state));
@@ -152,7 +152,7 @@ void terminate_process(int pid) {
     free_memory(pid);
 
     char log_msg[100];
-    sprintf(log_msg, "Process PID %d terminated | Memory freed: %d KB", pid, memory_to_free);
+    snprintf(log_msg, sizeof(log_msg), "Process PID %d terminated | Memory freed: %d KB", pid, memory_to_free);
     log_event(log_msg);
 
     for (int i = target_index; i < process_count - 1; i++) {

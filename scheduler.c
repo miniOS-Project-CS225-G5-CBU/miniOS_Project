@@ -75,7 +75,7 @@ void run_fcfs() {
         }
         
         char log_msg[100];
-        sprintf(log_msg, "FCFS: %s executed | Waiting: %dms | Turnaround: %dms",
+        snprintf(log_msg, sizeof(log_msg), "FCFS: %s executed | Waiting: %dms | Turnaround: %dms",
                 sorted_processes[i].name,
                 sorted_processes[i].waiting_time,
                 sorted_processes[i].turnaround_time);
@@ -131,7 +131,7 @@ void print_gantt_chart(PCB sorted[], int n) {
 
     for (int i = 0; i < n; i++) {
         char prev_time_str[20];
-        sprintf(prev_time_str, "%d", current_time);
+        snprintf(prev_time_str, sizeof(prev_time_str), "%d", current_time);
         int prev_len = strlen(prev_time_str);
 
         current_time += sorted[i].burst_time;
@@ -262,7 +262,7 @@ void run_priority() {
         }
         //Log the scheduling event
         char log_msg[100];
-        sprintf(log_msg, "Priority: %s executed | Waiting: %dms | Turnaround: %dms",
+        snprintf(log_msg, sizeof(log_msg), "Priority: %s executed | Waiting: %dms | Turnaround: %dms",
                 sorted_processes[i].name,
                 sorted_processes[i].waiting_time,
                 sorted_processes[i].turnaround_time);

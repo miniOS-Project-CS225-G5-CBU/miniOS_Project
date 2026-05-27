@@ -99,14 +99,14 @@ int is_safe_state() {
                 if (process_table[k].pid - 101 == i) {
                     for (int j = 0; j < NUM_RESOURCES; j++) {
                         if (need[i][j] > work[j]) {
-                            sprintf(unsafe_reason, "%s needs %d %s (only %d %s avail)", 
+                            snprintf(unsafe_reason, sizeof(unsafe_reason), "%s needs %d %s (only %d %s avail)", 
                                 process_table[k].name, need[i][j], resource_names[j], work[j], resource_names[j]);
                             return 0;
                         }
                     }
                 }
             }
-            sprintf(unsafe_reason, "Deadlock risk detected");
+            snprintf(unsafe_reason, sizeof(unsafe_reason), "Deadlock risk detected");
             return 0;
         }
     }
@@ -166,7 +166,7 @@ int try_request_resources(int pid, int request[]) {
         if (request[j] > need[j]) {
             error_output("Error: Request exceeds maximum need for %s.\n", resource_names[j]);
             char log_msg[150];
-            sprintf(log_msg, "Resource request failed | PID: %d | Exceeds max need for %s", pid, resource_names[j]);
+            snprintf(log_msg, sizeof(log_msg), "Resource request failed | PID: %d | Exceeds max need for %s", pid, resource_names[j]);
             log_event(log_msg);
             return -1;
         }
@@ -176,7 +176,7 @@ int try_request_resources(int pid, int request[]) {
         if (request[j] > available[j]) {
             error_output("Error: Not enough %s available.\n", resource_names[j]);
             char log_msg[150];
-            sprintf(log_msg, "Resource request failed | PID: %d | Not enough %s available", pid, resource_names[j]);
+            snprintf(log_msg, sizeof(log_msg), "Resource request failed | PID: %d | Not enough %s available", pid, resource_names[j]);
             log_event(log_msg);
             return 0;
         }
@@ -189,7 +189,7 @@ int try_request_resources(int pid, int request[]) {
 
     if (is_safe_state()) {
         char log_msg[150];
-        sprintf(log_msg, "Resource request granted | PID: %d | Vehicles: %d | Radios: %d | Kits: %d",
+        snprintf(log_msg, sizeof(log_msg), "Resource request granted | PID: %d | Vehicles: %d | Radios: %d | Kits: %d",
                 pid, request[0], request[1], request[2]);
         log_event(log_msg);
         return 1;
@@ -200,7 +200,7 @@ int try_request_resources(int pid, int request[]) {
         }
         error_output("Error: Granting request for PID %d would cause deadlock.\n", pid);
         char log_msg[150];
-        sprintf(log_msg, "Resource request denied | PID: %d | Would cause deadlock", pid);
+        snprintf(log_msg, sizeof(log_msg), "Resource request denied | PID: %d | Would cause deadlock", pid);
         log_event(log_msg);
         return 0;
     }
@@ -222,7 +222,7 @@ void release_all_resources(int pid) {
     }
 
     char log_msg[150];
-    sprintf(log_msg, "All resources released for PID %d | Vehicles: %d | Radios: %d | Kits: %d",
+    snprintf(log_msg, sizeof(log_msg), "All resources released for PID %d | Vehicles: %d | Radios: %d | Kits: %d",
             pid, released[0], released[1], released[2]);
     log_event(log_msg);
 }

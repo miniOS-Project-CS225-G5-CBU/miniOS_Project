@@ -48,12 +48,12 @@ int main(){
                             printf("\nSet maximum resource needs for this process:\n");
                             for (int j = 0; j < NUM_RESOURCES; j++) {
                                 char prompt[64];
-                                sprintf(prompt, "Max %s: ", resource_names[j]);
+                                snprintf(prompt, sizeof(prompt), "Max %s: ", resource_names[j]);
                                 need[j] = getPositiveInt(0, MAX_INSTANCES, prompt);
                             }
                             set_max_need(pid, need);
                             char log_msg[150];
-                            sprintf(log_msg, "Max need set for PID %d: Veh=%d Rad=%d Med=%d", 
+                            snprintf(log_msg, sizeof(log_msg), "Max need set for PID %d: Veh=%d Rad=%d Med=%d", 
                                     pid, need[0], need[1], need[2]);
                             log_event(log_msg);
                         }

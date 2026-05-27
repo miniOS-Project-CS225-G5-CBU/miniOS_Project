@@ -41,7 +41,7 @@ void init_logger() {
     printf("Log file initialized.\n");
 }
 
-void log_event(char* message){
+void log_event(const char* message){
     FILE* file = fopen(LOG_FILE, "a");
     if (file == NULL){
         printf(RED"Error: Could not open log file.\n"RST);

@@ -63,7 +63,7 @@ int alloc_memory(int pid, int size_kb) {
 
                 printf(GRN"Memory allocated: %d KB to PID %d at byte address %d\n"RST, size_kb, pid, address);
                 char log_msg[128];
-                sprintf(log_msg, "Allocated %d KB to PID %d at addr %d", size_kb, pid, address);
+                snprintf(log_msg, sizeof(log_msg), "Allocated %d KB to PID %d at addr %d", size_kb, pid, address);
                 log_event(log_msg);
                 return address;
             }
@@ -81,10 +81,10 @@ void set_algorithm(allocStrategies choice){
     current_strategy = choice;
     if (choice == FIRST_FIT) {
         printf(GRN"Memory allocation strategy set to First Fit\n"RST);
-        sprintf(log_msg, "Memory allocation strategy set to First Fit");
+        snprintf(log_msg, sizeof(log_msg), "Memory allocation strategy set to First Fit");
     } else if (choice == BEST_FIT) {
         printf(GRN"Memory allocation strategy set to Best Fit\n"RST);
-        sprintf(log_msg, "Memory allocation strategy set to Best Fit");
+        snprintf(log_msg, sizeof(log_msg), "Memory allocation strategy set to Best Fit");
     }
     log_event(log_msg);
     PAUSE_SCREEN();
@@ -93,7 +93,7 @@ void set_algorithm(allocStrategies choice){
 
 void init_memory() {
     char msg[64];
-    sprintf(msg, "Initializing memory manager with %d fixed partitions", MAX_BLOCKS);
+    snprintf(msg, sizeof(msg), "Initializing memory manager with %d fixed partitions", MAX_BLOCKS);
     log_event(msg);
 
     memset(system_ram, 0, MAX_RAM_SIZE);
@@ -145,7 +145,7 @@ void free_memory_internal(int pid, int silent) {
 
             int size_kb = current->size / 1024;
             printf(GRN"Memory freed for PID %d (%d KB)\n"RST, pid, size_kb);
-            sprintf(log_msg, "Memory freed for PID %d (%d KB)", pid, size_kb);
+            snprintf(log_msg, sizeof(log_msg), "Memory freed for PID %d (%d KB)", pid, size_kb);
             log_event(log_msg);
 
             int idx = find_process_by_pid(pid);
@@ -162,7 +162,7 @@ void free_memory_internal(int pid, int silent) {
         current = current->next;
     }
     error_output("Failed to free memory: PID %d not found\n", pid);
-    sprintf(log_msg, "Failed to free memory: PID %d not found", pid);
+    snprintf(log_msg, sizeof(log_msg), "Failed to free memory: PID %d not found", pid);
     log_event(log_msg);
     if (!silent) {
         PAUSE_SCREEN();
@@ -208,14 +208,14 @@ int translate_addr(int pid, int virtual_addr) {
         if (!current->is_free && current->pid == pid) {
             if (virtual_addr >= 0 && virtual_addr < current->size) {
                 int phys_addr = current->start_addr + virtual_addr;
-                sprintf(log_msg, "Translate: PID %d, VA %d -> PA %d (block %d, size %d bytes)",
+                snprintf(log_msg, sizeof(log_msg), "Translate: PID %d, VA %d -> PA %d (block %d, size %d bytes)",
                         pid, virtual_addr, phys_addr, current->block_id, current->size);
                 log_event(log_msg);
                 return phys_addr;
             }
             error_output("Error: Virtual address %d out of bounds for PID %d (block size %d bytes)\n",
                          virtual_addr, pid, current->size);
-            sprintf(log_msg, "Address fault: PID %d, VA %d exceeds block size %d",
+            snprintf(log_msg, sizeof(log_msg), "Address fault: PID %d, VA %d exceeds block size %d",
                     pid, virtual_addr, current->size);
             log_event(log_msg);
             return -1;
@@ -224,7 +224,7 @@ int translate_addr(int pid, int virtual_addr) {
     }
 
     error_output("Error: No memory block found for PID %d\n", pid);
-    sprintf(log_msg, "Translate failed: No memory for PID %d", pid);
+    snprintf(log_msg, sizeof(log_msg), "Translate failed: No memory for PID %d", pid);
     log_event(log_msg);
     return -1;
 }

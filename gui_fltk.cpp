@@ -42,7 +42,7 @@ extern MemoryBlock *memory_list;
 #define TEXT_PRIMARY    fl_rgb_color(0xE0, 0xE0, 0xE0)
 #define TEXT_SECONDARY  fl_rgb_color(0x90, 0xA4, 0xAE)
 
-// Custom Box for Modern Look
+// Custom Box
 class StyledBox : public Fl_Box {
 public:
     StyledBox(int x_pos, int y_pos, int width, int height, const char* label_str = 0) : Fl_Box(x_pos, y_pos, width, height, label_str) {
@@ -59,9 +59,9 @@ public:
     }
 };
 
-static void show_process_popup(int pid);
-static void alloc_resources_cb(Fl_Widget*, void* v);
-static void alloc_memory_btn_cb(Fl_Widget*, void* v);
+static void show_process_popup(int pid); // Show process details popup
+static void alloc_resources_cb(Fl_Widget*, void* v); // Allocate resources callback
+static void alloc_memory_btn_cb(Fl_Widget*, void* v); // Allocate memory button callback
 
 // --- Live Gantt Chart Data ---
 struct GanttEntry {
@@ -122,9 +122,7 @@ static int try_set_ready(int pid) {
     if (get_process_state(pid) == NEW) {
         change_state(pid, READY);
         char log_msg[128];
-        snprintf(log_msg, sizeof(log_msg),
-                 "PID %d (%s) -> READY (memory + resources allocated)",
-                 pid, process_table[proc_idx].name);
+        snprintf(log_msg, sizeof(log_msg), "PID %d (%s) -> READY (memory + resources allocated)", pid, process_table[proc_idx].name);
         log_event(log_msg);
     }
     return 1;
@@ -154,6 +152,7 @@ class ProcessTable : public Fl_Table_Row {
         return buf;
     }
 
+    /*This function is used to render the custom action buttons (Alloc Res, Alloc Mem, Suspend, Resume, Terminate) in the Process Table in the GUI */
     void draw_btn(int bx, int by, int bw, int bh, const char* label, Fl_Color color) {
         fl_draw_box(FL_RFLAT_BOX, bx, by, bw, bh, color);
         fl_color(FL_WHITE);
@@ -164,16 +163,19 @@ class ProcessTable : public Fl_Table_Row {
 public:
     ProcessTable(int x_pos, int y_pos, int width, int height)
         : Fl_Table_Row(x_pos, y_pos, width, height, 0) {
-        col_widths[0] = 70;
-        col_widths[1] = 230;
-        col_widths[2] = 90;
-        col_widths[3] = 70;
-        col_widths[4] = 100;
-        col_widths[5] = 100;
-        col_widths[6] = 230;
-        col_widths[7] = 80;
-        col_widths[8] = 80;
-        col_widths[9] = 80;
+        // Set column widths (in pixels)
+        col_widths[0] = 70;    // PID
+        col_widths[1] = 230;   // Task Name
+        col_widths[2] = 90;    // State
+        col_widths[3] = 70;    // Priority
+        col_widths[4] = 100;   // Burst Time
+        col_widths[5] = 100;   // Memory (KB)
+        col_widths[6] = 230;   // Actions
+        col_widths[7] = 80;    // Suspend button
+        col_widths[8] = 80;    // Resume button
+        col_widths[9] = 80;    // Terminate button
+        
+        // Column header text labels
         headers[0] = "PID";
         headers[1] = "Task Name";
         headers[2] = "State";
@@ -185,46 +187,59 @@ public:
         headers[8] = "Resume";
         headers[9] = "Terminate";
 
+        // Apply column widths to the table
         for (int i = 0; i < COLS; i++)
             col_width(i, col_widths[i]);
 
-        rows(0);
-        cols(COLS);
-        row_header(0);
-        col_header(1);
-        col_resize(0);
-        row_height_all(24);
-        when(FL_WHEN_RELEASE);
-        color(SURFACE_COLOR);
-        box(FL_NO_BOX);
-        callback(table_cb, this);
+        // Table configuration
+        rows(0);                 // Start with 0 rows (no processes yet)
+        cols(COLS);              // Set total columns (10)
+        row_header(0);           // Disable row numbering on the left edge
+        col_header(1);           // Enable column headers at the top
+        col_resize(0);           // Disable column resizing by user
+        row_height_all(24);      // Set all rows to 24 pixels tall
+        when(FL_WHEN_RELEASE);   // Trigger callbacks when mouse button is released
+        color(SURFACE_COLOR);    // Set table background color
+        box(FL_NO_BOX);          // Remove border around entire table
+        callback(table_cb, this);// Set callback to handle button clicks
     }
 
     static void table_cb(Fl_Widget*, void* data) {
         ProcessTable *t = (ProcessTable*)data;
-        int r = t->callback_row();
-        int c = t->callback_col();
+        int r = t->callback_row();    // Get which row was clicked
+        int c = t->callback_col();    // Get which column was clicked
+        
+        // Handle Actions column (column 6: Alloc Res / Alloc Mem buttons)
         if (c == 6 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
-            int mx = Fl::event_x();
+            int mx = Fl::event_x();                    // Get mouse X position
             int cx, cy, cw, ch;
-            t->find_cell(CONTEXT_CELL, r, c, cx, cy, cw, ch);
-            int rel_x = mx - cx;
+            t->find_cell(CONTEXT_CELL, r, c, cx, cy, cw, ch);  // Find cell coordinates/size
+            int rel_x = mx - cx;                       // Mouse position relative to cell left edge
+            
+            // Check if this process has declared max resource needs
             int has_max = 0;
             for (int i = 0; i < NUM_RESOURCES; i++)
                 if (max_need[r][i] > 0) { has_max = 1; break; }
             
-            int bw = cw / 2 - 4;
+            int bw = cw / 2 - 4;  // Calculate button width
+            
+            // If max resources declared: show two buttons (Alloc Res and Alloc Mem)
             if (has_max) {
+                // Left button: Allocate Resources
                 if (rel_x >= 2 && rel_x <= 2 + bw) {
                     int *pid_ptr = new int;
                     *pid_ptr = process_table[r].pid;
                     alloc_resources_cb(NULL, pid_ptr);
-                } else if (rel_x >= 2 + bw + 4 && rel_x <= 2 + bw + 4 + bw) {
+                } 
+                // Right button: Allocate Memory
+                else if (rel_x >= 2 + bw + 4 && rel_x <= 2 + bw + 4 + bw) {
                     int *pid_ptr = new int;
                     *pid_ptr = process_table[r].pid;
                     alloc_memory_btn_cb(NULL, pid_ptr);
                 }
-            } else {
+            } 
+            // If no max resources declared: only show Alloc Mem button (centered)
+            else {
                 int start_x = (cw - bw) / 2;
                 if (rel_x >= start_x && rel_x <= start_x + bw) {
                     int *pid_ptr = new int;
@@ -232,31 +247,38 @@ public:
                     alloc_memory_btn_cb(NULL, pid_ptr);
                 }
             }
-        } else if (c >= 7 && c <= 9 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
+        } 
+        // Handle Suspend/Resume/Terminate buttons (columns 7‑9)
+        else if (c >= 7 && c <= 9 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
             int mx = Fl::event_x();
             int cx, cy, cw, ch;
             t->find_cell(CONTEXT_CELL, r, c, cx, cy, cw, ch);
             int btn_size = ch - 4;
-            int btn_x = cx + (cw - btn_size) / 2;
+            int btn_x = cx + (cw - btn_size) / 2;  // Center button horizontally in cell
+            
+            // Check if click is within button bounds
             if (mx >= btn_x && mx <= btn_x + btn_size) {
-                if (c == 7) suspend_process(process_table[r].pid);
-                else if (c == 8) resume_process(process_table[r].pid);
-                else if (c == 9) terminate_process(process_table[r].pid);
+                if (c == 7) suspend_process(process_table[r].pid);   // Column 7 = Suspend
+                else if (c == 8) resume_process(process_table[r].pid);  // Column 8 = Resume
+                else if (c == 9) terminate_process(process_table[r].pid); // Column 9 = Terminate
             }
         }
-        Fl::flush();
+        Fl::flush();  // Redraw GUI to reflect changes
     }
 
     void draw_cell(TableContext context, int row, int col, int cx, int cy, int cw, int ch) override {
         switch (context) {
+        // Draw column headers (top row)
         case CONTEXT_COL_HEADER:
             if (col >= 0 && col < COLS) {
-                fl_draw_box(FL_FLAT_BOX, cx, cy, cw, ch, fl_rgb_color(0x1A, 0x22, 0x2E));
+                fl_draw_box(FL_FLAT_BOX, cx, cy, cw, ch, fl_rgb_color(0x1A, 0x22, 0x2E)); // Dark header background
                 fl_color(TEXT_PRIMARY);
                 fl_font(FL_HELVETICA_BOLD, 11);
+                
+                // Center-align headers for the action columns (col 6‑9), left-align others
                 if (col >= 6) {
                     int tw = 0, th = 0;
-                    fl_measure(headers[col], tw, th);
+                    fl_measure(headers[col], tw, th);  // Get text width/height to center it
                     fl_draw(headers[col], cx + (cw - tw) / 2, cy + ch - 6);
                 } else {
                     fl_draw(headers[col], cx + 4, cy + ch - 6);
@@ -264,31 +286,45 @@ public:
             }
             break;
 
+        // Draw individual cells (process data and buttons)
         case CONTEXT_CELL:
-            if (row < 0 || row >= process_count) break;
+            if (row < 0 || row >= process_count) break;  // Skip if row is invalid
+            
             fl_color(BG_COLOR);
-            fl_rectf(cx, cy, cw, ch);
+            fl_rectf(cx, cy, cw, ch);  // Fill cell with background color
+            
+            // Columns 0‑5: Display process data (PID, name, state, etc.)
             if (col >= 0 && col < 6) {
                 fl_color(TEXT_SECONDARY);
                 fl_font(FL_COURIER, 11);
                 fl_draw(cell_text(row, col), cx + 4, cy + ch - 6);
-            } else if (col == 6) {
+            } 
+            // Column 6: Actions buttons (Alloc Res / Alloc Mem)
+            else if (col == 6) {
                 int has_max = 0;
                 if (row >= 0 && row < process_count) {
                     for (int i = 0; i < NUM_RESOURCES; i++)
                         if (max_need[row][i] > 0) { has_max = 1; break; }
                 }
-                int bw = cw / 2 - 4;
+                int bw = cw / 2 - 4;  // Calculate button width
+                
+                // If max resources declared: draw two buttons
                 if (has_max) {
                     draw_btn(cx + 2, cy + 2, bw, ch - 4, "Alloc Res", ACCENT_GREEN);
                     draw_btn(cx + 2 + bw + 4, cy + 2, bw, ch - 4, "Alloc Mem", ACCENT_BLUE);
-                } else {
+                } 
+                // If no max resources declared: draw one centered button
+                else {
                     draw_btn(cx + (cw - bw) / 2, cy + 2, bw, ch - 4, "Alloc Mem", ACCENT_BLUE);
                 }
-            } else if (col == 7) {
+            } 
+            // Column 7: Suspend button (two vertical bars icon)
+            else if (col == 7) {
                 int btn_size = ch - 4;
                 int btn_x = cx + (cw - btn_size) / 2;
                 draw_btn(btn_x, cy + 2, btn_size, btn_size, "", ACCENT_ORANGE);
+                
+                // Draw the pause icon (two vertical bars)
                 double bar_w = btn_size * 0.12;
                 double gap = btn_size * 0.28;
                 double lx1 = btn_x + btn_size * 0.22;
@@ -296,12 +332,16 @@ public:
                 double ty = cy + 2 + btn_size * 0.2;
                 double by = cy + btn_size - btn_size * 0.2;
                 fl_color(FL_WHITE);
-                fl_rectf(lx1, ty, bar_w, by - ty);
-                fl_rectf(lx2, ty, bar_w, by - ty);
-            } else if (col == 8) {
+                fl_rectf(lx1, ty, bar_w, by - ty);  // Left bar
+                fl_rectf(lx2, ty, bar_w, by - ty);  // Right bar
+            } 
+            // Column 8: Resume button (play triangle icon)
+            else if (col == 8) {
                 int btn_size = ch - 4;
                 int btn_x = cx + (cw - btn_size) / 2;
                 draw_btn(btn_x, cy + 2, btn_size, btn_size, "", ACCENT_GREEN);
+                
+                // Draw the play icon (right-pointing triangle)
                 double pad = btn_size * 0.25;
                 double lx = btn_x + pad;
                 double rx = btn_x + btn_size - pad;
@@ -310,11 +350,13 @@ public:
                 double my = (ty + by) * 0.5;
                 fl_color(FL_WHITE);
                 fl_begin_polygon();
-                fl_vertex(lx, ty);
-                fl_vertex(lx, by);
-                fl_vertex(rx, my);
+                fl_vertex(lx, ty);  // Top left
+                fl_vertex(lx, by);  // Bottom left
+                fl_vertex(rx, my);  // Right center
                 fl_end_polygon();
-            } else if (col == 9) {
+            } 
+            // Column 9: Terminate button (red "X")
+            else if (col == 9) {
                 int btn_size = ch - 4;
                 int btn_x = cx + (cw - btn_size) / 2;
                 draw_btn(btn_x, cy + 2, btn_size, btn_size, "X", ACCENT_RED);
@@ -732,7 +774,7 @@ public:
 
             // Start time label below bar
             char ts[16];
-            sprintf(ts, "%d", e.start);
+            snprintf(ts, sizeof(ts), "%d", e.start);
             fl_color(fl_rgb_color(0x90, 0xA4, 0xAE));
             fl_font(FL_HELVETICA, 9);
             fl_draw(ts, cur_x, bar_y + bar_h + 14);
@@ -742,7 +784,7 @@ public:
 
         // End time label
         char ts_end[16];
-        sprintf(ts_end, "%d ms", total_time);
+        snprintf(ts_end, sizeof(ts_end), "%d ms", total_time);
         fl_color(fl_rgb_color(0x90, 0xA4, 0xAE));
         fl_font(FL_HELVETICA, 9);
         fl_draw(ts_end, x() + pad_l + draw_w - 30, bar_y + bar_h + 14);
@@ -773,10 +815,10 @@ public:
             int row_y = table_y + 18;
             for (auto &r : gantt_table) {
                 char a[12], b[12], w[12], t[12];
-                sprintf(a, "%d", r.arrival);
-                sprintf(b, "%d ms", r.burst);
-                sprintf(w, "%d ms", r.waiting);
-                sprintf(t, "%d ms", r.turnaround);
+                snprintf(a, sizeof(a), "%d", r.arrival);
+                snprintf(b, sizeof(b), "%d ms", r.burst);
+                snprintf(w, sizeof(w), "%d ms", r.waiting);
+                snprintf(t, sizeof(t), "%d ms", r.turnaround);
                 fl_color(TEXT_SECONDARY);
                 fl_draw(r.name, x() + pad_l + cols[0], row_y);
                 fl_draw(a,      x() + pad_l + cols[1], row_y);
@@ -792,9 +834,9 @@ public:
             int row_count = (int)gantt_table.size();
             int my = bar_y + bar_h + 62 + row_count * 15;
             char m1[64], m2[64], m3[64];
-            sprintf(m1, "Avg Wait: %.2f ms", gantt_metrics.avg_wait);
-            sprintf(m2, "Avg Turnaround: %.2f ms", gantt_metrics.avg_turnaround);
-            sprintf(m3, "CPU Util: %.2f%%", gantt_metrics.cpu_util);
+            snprintf(m1, sizeof(m1), "Avg Wait: %.2f ms", gantt_metrics.avg_wait);
+            snprintf(m2, sizeof(m2), "Avg Turnaround: %.2f ms", gantt_metrics.avg_turnaround);
+            snprintf(m3, sizeof(m3), "CPU Util: %.2f%%", gantt_metrics.cpu_util);
             fl_font(FL_COURIER_BOLD, 11);
             fl_color(ACCENT_BLUE);
             fl_draw(m1, x() + pad_l,       my);
@@ -1133,7 +1175,9 @@ class MiniOSDashboard : public Fl_Window {
     }
 
     static void exit_cb(Fl_Widget*, void* v) {
-        ((Fl_Window*)v)->hide();
+        log_event("System Shutdown by the User");
+        Fl::wait(0.5); //Creates a delay to log the event before shutting down
+        ((Fl_Window*)v)->hide(); //Shutdown the system
     }
 
     static void name_choice_cb(Fl_Widget* w, void* v) {
