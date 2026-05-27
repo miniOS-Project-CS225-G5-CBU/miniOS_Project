@@ -6,6 +6,7 @@
 //#include <string.h>
 #include <unistd.h>
 #include "memory.h"
+#include "deadlock.h"
 
 void run_fcfs() {
     // Step 1 - Copy only "New" or "Ready" processes to a local array for scheduling
@@ -55,6 +56,7 @@ void run_fcfs() {
         //mark as terminated
         change_state(sorted_processes[i].pid, TERMINATED);
         free_memory_silent(sorted_processes[i].pid);
+        release_all_resources(sorted_processes[i].pid);
 
         //Update the original process table with the new timing and state 
         for(int k = 0; k < process_count; k++){
@@ -241,6 +243,7 @@ void run_priority() {
         //mark as terminated
         change_state(sorted_processes[i].pid, TERMINATED);
         free_memory_silent(sorted_processes[i].pid);
+        release_all_resources(sorted_processes[i].pid);
 
         //Update the original process table with the new timing and state 
         for(int k = 0; k < process_count; k++){

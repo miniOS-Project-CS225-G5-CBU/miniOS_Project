@@ -2,6 +2,7 @@
 #include "file_log.h"
 #include "menus.h"
 #include "memory.h"
+#include "deadlock.h"
 #include <string.h>
 
 PCB process_table[MAX_PROCESSES]; // Array to store process control blocks

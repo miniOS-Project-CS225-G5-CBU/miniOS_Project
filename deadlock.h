@@ -27,7 +27,7 @@ void init_resources();
 void request_resources(int pid, int request[]);
 int try_request_resources(int pid, int request[]);
 void set_max_need(int pid, int need[]);
-// void release_resources(int pid, int release[]);
+void release_all_resources(int pid);
 int is_safe_state();
 void display_resource_table();
 

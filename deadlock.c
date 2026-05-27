@@ -209,6 +209,24 @@ int try_request_resources(int pid, int request[]) {
 // ============================================================
 // REQUEST RESOURCES (console version with blocking I/O)
 // ============================================================
+void release_all_resources(int pid) {
+    int proc_index = pid - 101;
+    if (proc_index < 0 || proc_index >= MAX_PROCESSES) return;
+
+    int released[NUM_RESOURCES];
+    for (int j = 0; j < NUM_RESOURCES; j++) {
+        released[j] = allocation[proc_index][j];
+        available[j] += allocation[proc_index][j];
+        allocation[proc_index][j] = 0;
+        max_need[proc_index][j] = 0;
+    }
+
+    char log_msg[150];
+    sprintf(log_msg, "All resources released for PID %d | Vehicles: %d | Radios: %d | Kits: %d",
+            pid, released[0], released[1], released[2]);
+    log_event(log_msg);
+}
+
 void request_resources(int pid, int request[]) {
     int proc_index = pid - 101;
 

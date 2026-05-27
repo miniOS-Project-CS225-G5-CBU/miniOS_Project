@@ -1265,6 +1265,7 @@ class MiniOSDashboard : public Fl_Window {
 
         change_state(p->pid, TERMINATED);
         free_memory_silent(p->pid);
+        release_all_resources(p->pid);
 
         for (int k = 0; k < process_count; k++) {
             if (process_table[k].pid == p->pid) {
@@ -1573,6 +1574,34 @@ class MiniOSDashboard : public Fl_Window {
         latest_is_mem_event = true;
     }
 
+    struct ResourceWindowData {
+        Fl_Box *veh_label;
+        Fl_Box *rad_label;
+        Fl_Box *med_label;
+    };
+
+    static void resources_timer_cb(void* v) {
+        ResourceWindowData *data = (ResourceWindowData*)v;
+        char buf[64];
+
+        snprintf(buf, sizeof(buf), "Vehicles: %d", available[0]);
+        data->veh_label->copy_label(buf);
+
+        snprintf(buf, sizeof(buf), "Radios: %d", available[1]);
+        data->rad_label->copy_label(buf);
+
+        snprintf(buf, sizeof(buf), "Medical Kits: %d", available[2]);
+        data->med_label->copy_label(buf);
+
+        Fl::repeat_timeout(0.15, resources_timer_cb, v);
+    }
+
+    static void close_resources_window_cb(Fl_Widget* w, void* v) {
+        Fl::remove_timeout(resources_timer_cb, v);
+        delete (ResourceWindowData*)v;
+        w->window()->hide();
+    }
+
     static void resources_cb(Fl_Widget*, void*) {
         Fl_Window *win = new Fl_Window(300, 180, "Resources");
         win->color(BG_COLOR);
@@ -1600,14 +1629,20 @@ class MiniOSDashboard : public Fl_Window {
         med->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
         med->labelsize(16);
 
+        ResourceWindowData *data = new ResourceWindowData;
+        data->veh_label = veh;
+        data->rad_label = rad;
+        data->med_label = med;
+
         Fl_Button *close = new Fl_Button(100, 140, 100, 28, "Close");
         close->box(FL_RFLAT_BOX);
         close->color(ACCENT_RED);
         close->labelcolor(FL_WHITE);
-        close->callback(close_log_viewer_cb, win);
+        close->callback(close_resources_window_cb, data);
 
         win->end();
         win->set_modal();
+        Fl::add_timeout(0.15, resources_timer_cb, data);
         win->show();
     }
 

@@ -7,22 +7,35 @@ LDFLAGS = $(shell fltk-config --ldflags)
 
 # C Backend Sources
 C_SOURCES = scheduler.c file_management.c process.c file_log.c memory.c deadlock.c ui_comp.c
-C_OBJS = $(C_SOURCES:.c=.o)
+
+# Object files for menu-based version
+C_OBJS_MINIOS = $(C_SOURCES:.c=.minios.o)
+# Object files for GUI version
+C_OBJS_GUI = $(C_SOURCES:.c=.gui.o)
 
 # GUI Sources
 GUI_SOURCE = gui_fltk.cpp
 GUI_TARGET = dashboard
 
-all: $(GUI_TARGET)
+# Menu-based target
+MINIOS_TARGET = minios
 
-$(GUI_TARGET): $(C_OBJS) $(GUI_SOURCE)
-	$(CXX) $(CXXFLAGS) $(GUI_SOURCE) $(C_OBJS) $(LDFLAGS) -o $(GUI_TARGET)
+all: $(GUI_TARGET) $(MINIOS_TARGET)
 
-%.o: %.c
+$(GUI_TARGET): $(C_OBJS_GUI) $(GUI_SOURCE)
+	$(CXX) $(CXXFLAGS) $(GUI_SOURCE) $(C_OBJS_GUI) $(LDFLAGS) -o $(GUI_TARGET)
+
+$(MINIOS_TARGET): $(C_OBJS_MINIOS) main.c
+	$(CC) $(CFLAGS) main.c $(C_OBJS_MINIOS) -o $(MINIOS_TARGET)
+
+%.gui.o: %.c
 	$(CC) $(CFLAGS_GUI) -c $< -o $@
 
+%.minios.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
 clean:
-	rm -f *.o $(GUI_TARGET)
+	rm -f *.o $(GUI_TARGET) $(MINIOS_TARGET)
 
 run: $(GUI_TARGET)
 	./$(GUI_TARGET)

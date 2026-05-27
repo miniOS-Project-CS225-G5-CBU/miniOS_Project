@@ -41,7 +41,23 @@ int main(){
                         int burst_time = getPositiveInt(1, 100, "Enter response time (ms): ");
                         int memory_required = getPositiveInt(1, 1000, "Enter required memory(KB): ");
                         
-                        create_process(name, priority, burst_time, memory_required);
+                        int pid = create_process(name, priority, burst_time, memory_required);
+                        
+                        if (pid != -1) {
+                            int need[NUM_RESOURCES];
+                            printf("\nSet maximum resource needs for this process:\n");
+                            for (int j = 0; j < NUM_RESOURCES; j++) {
+                                char prompt[64];
+                                sprintf(prompt, "Max %s: ", resource_names[j]);
+                                need[j] = getPositiveInt(0, MAX_INSTANCES, prompt);
+                            }
+                            set_max_need(pid, need);
+                            char log_msg[150];
+                            sprintf(log_msg, "Max need set for PID %d: Veh=%d Rad=%d Med=%d", 
+                                    pid, need[0], need[1], need[2]);
+                            log_event(log_msg);
+                        }
+                        
                         PAUSE_SCREEN();
                         CLEAR_SCREEN();
                     }

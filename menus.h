@@ -127,8 +127,9 @@ static inline int memory_management_menu(){
     printf("2. Display Memory Map\n");
     printf("3. Display Usage Statistics\n");
     printf("4. Allocate Memory to Process\n");
-    printf("5. Back to Main Menu");
-    mm_choice = validateInput(1, 5);
+    printf("5. Translate Virtual Address\n");
+    printf("6. Back to Main Menu");
+    mm_choice = validateInput(1, 6);
     
     return mm_choice;
 }
