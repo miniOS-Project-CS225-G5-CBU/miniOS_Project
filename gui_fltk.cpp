@@ -62,7 +62,7 @@ static void show_process_popup(int pid);
 
 // Process Table using Fl_Table_Row with Actions column
 class ProcessTable : public Fl_Table_Row {
-    static const int COLS = 7;
+    static const int COLS = 10;
     int col_widths[COLS];
     const char* headers[COLS];
 
@@ -76,6 +76,9 @@ class ProcessTable : public Fl_Table_Row {
             case 3: snprintf(buf, sizeof(buf), "%d", process_table[row].priority); break;
             case 4: snprintf(buf, sizeof(buf), "%d ms", process_table[row].burst_time); break;
             case 5: snprintf(buf, sizeof(buf), "%d", get_process_memory(process_table[row].pid)); break;
+            case 7: return "Suspend";
+            case 8: return "Resume";
+            case 9: return "Terminate";
             default: return "";
         }
         return buf;
@@ -91,13 +94,16 @@ class ProcessTable : public Fl_Table_Row {
 public:
     ProcessTable(int x_pos, int y_pos, int width, int height)
         : Fl_Table_Row(x_pos, y_pos, width, height, 0) {
-        col_widths[0] = 80;
-        col_widths[1] = 310;
-        col_widths[2] = 110;
-        col_widths[3] = 80;
-        col_widths[4] = 100;
-        col_widths[5] = 100;
-        col_widths[6] = 350;
+        col_widths[0] = 70;
+        col_widths[1] = 250;
+        col_widths[2] = 90;
+        col_widths[3] = 70;
+        col_widths[4] = 80;
+        col_widths[5] = 80;
+        col_widths[6] = 160;
+        col_widths[7] = 90;
+        col_widths[8] = 90;
+        col_widths[9] = 150;
         headers[0] = "PID";
         headers[1] = "Task Name";
         headers[2] = "State";
@@ -105,6 +111,9 @@ public:
         headers[4] = "Burst Time";
         headers[5] = "Memory (KB)";
         headers[6] = "Actions";
+        headers[7] = "Suspend";
+        headers[8] = "Resume";
+        headers[9] = "Terminate";
 
         for (int i = 0; i < COLS; i++)
             col_width(i, col_widths[i]);
@@ -127,6 +136,12 @@ public:
         int c = t->callback_col();
         if (c == 6 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
             show_process_popup(process_table[r].pid);
+        } else if (c == 7 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
+            suspend_process(process_table[r].pid);
+        } else if (c == 8 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
+            resume_process(process_table[r].pid);
+        } else if (c == 9 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
+            terminate_process(process_table[r].pid);
         }
         Fl::flush();
     }
@@ -152,6 +167,39 @@ public:
                 fl_draw(cell_text(row, col), cx + 4, cy + ch - 6);
             } else if (col == 6) {
                 draw_btn(cx + 4, cy + 2, 88, ch - 4, "Manage", ACCENT_BLUE);
+            } else if (col == 7) {
+                int btn_size = ch - 4;
+                int btn_x = cx + (cw - btn_size) / 2;
+                draw_btn(btn_x, cy + 2, btn_size, btn_size, "", ACCENT_ORANGE);
+                double bar_w = btn_size * 0.12;
+                double gap = btn_size * 0.28;
+                double lx1 = btn_x + btn_size * 0.22;
+                double lx2 = btn_x + btn_size * 0.58;
+                double ty = cy + 2 + btn_size * 0.2;
+                double by = cy + btn_size - btn_size * 0.2;
+                fl_color(FL_WHITE);
+                fl_rectf(lx1, ty, bar_w, by - ty);
+                fl_rectf(lx2, ty, bar_w, by - ty);
+            } else if (col == 8) {
+                int btn_size = ch - 4;
+                int btn_x = cx + (cw - btn_size) / 2;
+                draw_btn(btn_x, cy + 2, btn_size, btn_size, "", ACCENT_GREEN);
+                double pad = btn_size * 0.25;
+                double lx = btn_x + pad;
+                double rx = btn_x + btn_size - pad;
+                double ty = cy + 2 + pad;
+                double by = cy + btn_size - pad;
+                double my = (ty + by) * 0.5;
+                fl_color(FL_WHITE);
+                fl_begin_polygon();
+                fl_vertex(lx, ty);
+                fl_vertex(lx, by);
+                fl_vertex(rx, my);
+                fl_end_polygon();
+            } else if (col == 9) {
+                int btn_size = ch - 4;
+                int btn_x = cx + (cw - btn_size) / 2;
+                draw_btn(btn_x, cy + 2, btn_size, btn_size, "X", ACCENT_RED);
             }
             break;
 
@@ -326,36 +374,6 @@ void show_process_popup(int pid) {
     alloc->labelsize(10);
     alloc->callback(alloc_resources_cb, pid_ptr);
     x += 100;
-
-    ProcessActionData *sd = new ProcessActionData;
-    sd->pid = pid; sd->action = 1;
-    Fl_Button *sus = new Fl_Button(x, y, 64, 28, "Suspend");
-    sus->box(FL_RFLAT_BOX);
-    sus->color(ACCENT_ORANGE);
-    sus->labelcolor(FL_WHITE);
-    sus->labelsize(10);
-    sus->callback(proc_action_btn_cb, sd);
-    x += 74;
-
-    ProcessActionData *rd = new ProcessActionData;
-    rd->pid = pid; rd->action = 2;
-    Fl_Button *res = new Fl_Button(x, y, 60, 28, "Resume");
-    res->box(FL_RFLAT_BOX);
-    res->color(ACCENT_BLUE);
-    res->labelcolor(FL_WHITE);
-    res->labelsize(10);
-    res->callback(proc_action_btn_cb, rd);
-    x += 70;
-
-    ProcessActionData *td = new ProcessActionData;
-    td->pid = pid; td->action = 3;
-    Fl_Button *ter = new Fl_Button(x, y, 72, 28, "Terminate");
-    ter->box(FL_RFLAT_BOX);
-    ter->color(ACCENT_RED);
-    ter->labelcolor(FL_WHITE);
-    ter->labelsize(10);
-    ter->callback(proc_action_btn_cb, td);
-    x += 82;
 
     int *mem_pid_ptr = new int;
     *mem_pid_ptr = pid;
