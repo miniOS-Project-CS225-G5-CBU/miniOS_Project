@@ -91,13 +91,13 @@ class ProcessTable : public Fl_Table_Row {
 public:
     ProcessTable(int x_pos, int y_pos, int width, int height)
         : Fl_Table_Row(x_pos, y_pos, width, height, 0) {
-        col_widths[0] = 60;
-        col_widths[1] = 150;
-        col_widths[2] = 90;
-        col_widths[3] = 60;
-        col_widths[4] = 70;
-        col_widths[5] = 70;
-        col_widths[6] = 170;
+        col_widths[0] = 80;
+        col_widths[1] = 310;
+        col_widths[2] = 110;
+        col_widths[3] = 80;
+        col_widths[4] = 100;
+        col_widths[5] = 100;
+        col_widths[6] = 350;
         headers[0] = "PID";
         headers[1] = "Task Name";
         headers[2] = "State";
@@ -125,7 +125,7 @@ public:
         ProcessTable *t = (ProcessTable*)data;
         int r = t->callback_row();
         int c = t->callback_col();
-        if (c == 6 && r >= 0 && r < process_count) {
+        if (c == 6 && r >= 0 && r < process_count && Fl::event() == FL_RELEASE) {
             show_process_popup(process_table[r].pid);
         }
         Fl::flush();
@@ -151,7 +151,7 @@ public:
                 fl_font(FL_COURIER, 11);
                 fl_draw(cell_text(row, col), cx + 4, cy + ch - 6);
             } else if (col == 6) {
-                draw_btn(cx + 4, cy + 2, cw - 8, ch - 4, "Manage", ACCENT_BLUE);
+                draw_btn(cx + 4, cy + 2, 88, ch - 4, "Manage", ACCENT_BLUE);
             }
             break;
 
@@ -176,14 +176,77 @@ static void proc_action_btn_cb(Fl_Widget*, void* v) {
 }
 
 static void alloc_submit_cb(Fl_Widget*, void* v) {
-    struct AllocD { Fl_Window *win; int pid; Fl_Int_Input *inputs[3]; };
+    struct AllocD {
+        Fl_Window *win;
+        int pid;
+        Fl_Int_Input *inputs[3];
+    };
     AllocD *d = (AllocD*)v;
+
     int request[3];
     for (int i = 0; i < 3; i++)
         request[i] = d->inputs[i] ? atoi(d->inputs[i]->value()) : 0;
     request_resources(d->pid, request);
+
+    int proc_idx = find_process_by_pid(d->pid);
+    request_resources(d->pid, request);
+
     d->win->hide();
     delete d;
+}
+
+static void alloc_mem_submit_cb(Fl_Widget*, void* v) {
+    struct MemD { Fl_Window *win; int pid; Fl_Choice *strategy; };
+    MemD *d = (MemD*)v;
+    int proc_idx = find_process_by_pid(d->pid);
+    if (proc_idx < 0) { d->win->hide(); delete d; return; }
+
+    set_algorithm((allocStrategies)d->strategy->value());
+    int result = alloc_memory(d->pid, process_table[proc_idx].memory_required);
+    if (result != -1) {
+        change_state(d->pid, READY);
+        char log_msg[128];
+        snprintf(log_msg, sizeof(log_msg),
+                 "Allocated %d KB to PID %d (%s) -> READY",
+                 process_table[proc_idx].memory_required, d->pid,
+                 process_table[proc_idx].name);
+        log_event(log_msg);
+    }
+    d->win->hide();
+    delete d;
+}
+
+static void alloc_memory_btn_cb(Fl_Widget*, void* v) {
+    int pid = *(int*)v;
+    delete (int*)v;
+    Fl_Window *popup = new Fl_Window(280, 120, "Allocate Memory");
+    popup->color(BG_COLOR);
+
+    struct MemD { Fl_Window *win; int pid; Fl_Choice *strategy; };
+    MemD *d = new MemD;
+    d->win = popup;
+    d->pid = pid;
+
+    Fl_Choice *strat = new Fl_Choice(120, 15, 140, 28, "Strategy:");
+    strat->add("First Fit");
+    strat->add("Best Fit");
+    strat->value(0);
+    strat->textcolor(TEXT_PRIMARY);
+    strat->textfont(FL_COURIER);
+    strat->color(SURFACE_COLOR);
+    strat->labelcolor(TEXT_PRIMARY);
+    strat->labelsize(11);
+    d->strategy = strat;
+
+    Fl_Button *submit = new Fl_Button(90, 65, 100, 30, "Allocate");
+    submit->box(FL_RFLAT_BOX);
+    submit->color(ACCENT_BLUE);
+    submit->labelcolor(FL_WHITE);
+    submit->callback(alloc_mem_submit_cb, d);
+
+    popup->end();
+    popup->set_modal();
+    popup->show();
 }
 
 static void alloc_resources_cb(Fl_Widget*, void* v) {
@@ -195,30 +258,22 @@ static void alloc_resources_cb(Fl_Widget*, void* v) {
     for (int i = 0; i < NUM_RESOURCES; i++)
         if (max_need[proc_idx][i] > 0) declared++;
 
-    if (declared == 0) {
-        Fl_Window *popup = new Fl_Window(280, 70, "Allocate Resources");
-        popup->color(BG_COLOR);
-        Fl_Box *msg = new Fl_Box(10, 20, 260, 30, "No resources declared for this process.");
-        msg->align(FL_ALIGN_CENTER);
-        msg->labelcolor(TEXT_SECONDARY);
-        msg->labelsize(11);
-        popup->end();
-        popup->set_modal();
-        popup->show();
-        return;
-    }
-
-    int popup_h = 50 + declared * 35;
-    Fl_Window *popup = new Fl_Window(280, popup_h, "Allocate Resources");
+    int popup_h = 55 + declared * 35;
+    Fl_Window *popup = new Fl_Window(280, popup_h, "Alloc Resources");
     popup->color(BG_COLOR);
 
-    struct AllocD { Fl_Window *win; int pid; Fl_Int_Input *inputs[3]; };
+    struct AllocD {
+        Fl_Window *win;
+        int pid;
+        Fl_Int_Input *inputs[3];
+    };
     AllocD *d = new AllocD;
     d->win = popup;
     d->pid = pid;
     for (int i = 0; i < 3; i++) d->inputs[i] = NULL;
 
     int y = 10;
+
     for (int i = 0; i < NUM_RESOURCES; i++) {
         if (max_need[proc_idx][i] > 0) {
             d->inputs[i] = new Fl_Int_Input(120, y, 60, 28, resource_names[i]);
@@ -232,11 +287,18 @@ static void alloc_resources_cb(Fl_Widget*, void* v) {
         }
     }
 
-    Fl_Button *submit = new Fl_Button(90, y + 5, 100, 30, "Allocate");
-    submit->box(FL_RFLAT_BOX);
-    submit->color(ACCENT_GREEN);
-    submit->labelcolor(FL_WHITE);
-    submit->callback(alloc_submit_cb, d);
+    if (declared > 0) {
+        Fl_Button *submit = new Fl_Button(90, y + 5, 100, 30, "Allocate");
+        submit->box(FL_RFLAT_BOX);
+        submit->color(ACCENT_GREEN);
+        submit->labelcolor(FL_WHITE);
+        submit->callback(alloc_submit_cb, d);
+    } else {
+        Fl_Box *msg = new Fl_Box(10, 15, 260, 30, "No resources declared for this process.");
+        msg->align(FL_ALIGN_CENTER);
+        msg->labelcolor(TEXT_SECONDARY);
+        msg->labelsize(11);
+    }
 
     popup->end();
     popup->set_modal();
@@ -249,7 +311,7 @@ void show_process_popup(int pid) {
     int proc_idx = find_process_by_pid(pid);
     char title[64];
     snprintf(title, sizeof(title), "Process %d: %s", pid, process_table[proc_idx].name);
-    Fl_Window *popup = new Fl_Window(400, 80, title);
+    Fl_Window *popup = new Fl_Window(480, 80, title);
     popup->color(BG_COLOR);
 
     int y = 15;
@@ -257,13 +319,13 @@ void show_process_popup(int pid) {
 
     int *pid_ptr = new int;
     *pid_ptr = pid;
-    Fl_Button *alloc = new Fl_Button(x, y, 50, 28, "Alloc");
+    Fl_Button *alloc = new Fl_Button(x, y, 90, 28, "Alloc Resources");
     alloc->box(FL_RFLAT_BOX);
     alloc->color(ACCENT_GREEN);
     alloc->labelcolor(FL_WHITE);
     alloc->labelsize(10);
     alloc->callback(alloc_resources_cb, pid_ptr);
-    x += 55;
+    x += 100;
 
     ProcessActionData *sd = new ProcessActionData;
     sd->pid = pid; sd->action = 1;
@@ -273,7 +335,7 @@ void show_process_popup(int pid) {
     sus->labelcolor(FL_WHITE);
     sus->labelsize(10);
     sus->callback(proc_action_btn_cb, sd);
-    x += 69;
+    x += 74;
 
     ProcessActionData *rd = new ProcessActionData;
     rd->pid = pid; rd->action = 2;
@@ -283,7 +345,7 @@ void show_process_popup(int pid) {
     res->labelcolor(FL_WHITE);
     res->labelsize(10);
     res->callback(proc_action_btn_cb, rd);
-    x += 65;
+    x += 70;
 
     ProcessActionData *td = new ProcessActionData;
     td->pid = pid; td->action = 3;
@@ -293,6 +355,16 @@ void show_process_popup(int pid) {
     ter->labelcolor(FL_WHITE);
     ter->labelsize(10);
     ter->callback(proc_action_btn_cb, td);
+    x += 82;
+
+    int *mem_pid_ptr = new int;
+    *mem_pid_ptr = pid;
+    Fl_Button *mem = new Fl_Button(x, y, 90, 28, "Alloc Memory");
+    mem->box(FL_RFLAT_BOX);
+    mem->color(ACCENT_BLUE);
+    mem->labelcolor(FL_WHITE);
+    mem->labelsize(10);
+    mem->callback(alloc_memory_btn_cb, mem_pid_ptr);
 
     popup->end();
     popup->set_modal();
@@ -1365,12 +1437,6 @@ public:
         mem_stats_btn->labelcolor(FL_WHITE);
         mem_stats_btn->callback(mem_stats_cb);
 
-        Fl_Button *alloc_btn = new Fl_Button(855, 20, 140, 30, "Allocate Memory");
-        alloc_btn->box(FL_RFLAT_BOX);
-        alloc_btn->color(ACCENT_BLUE);
-        alloc_btn->labelcolor(FL_WHITE);
-        alloc_btn->callback(alloc_mem_cb);
-
         Fl_Button *run_sched_btn = new Fl_Button(1000, 20, 120, 30, "Run Scheduler");
         run_sched_btn->box(FL_RFLAT_BOX);
         run_sched_btn->color(ACCENT_BLUE);
@@ -1393,30 +1459,9 @@ public:
 
         // --- BOTTOM ROW ---
         // Process Widget
-        StyledBox *proc_box = new StyledBox(20, 315, 700, 245, "Process Table");
-        proc_table = new ProcessTable(35, 355, 670, 185);
+        StyledBox *proc_box = new StyledBox(20, 315, 1160, 245, "Process Table");
+        proc_table = new ProcessTable(35, 355, 1130, 185);
         proc_table->end();
-        
-        // Queue Widgets
-        StyledBox *ready_q = new StyledBox(960, 310, 220, 145, "Process Management");
-
-        Fl_Button *suspend_btn = new Fl_Button(975, 350, 185, 28, "Suspend Process");
-        suspend_btn->box(FL_RFLAT_BOX);
-        suspend_btn->color(ACCENT_ORANGE);
-        suspend_btn->labelcolor(FL_WHITE);
-        suspend_btn->callback(suspend_cb);
-
-        Fl_Button *resume_btn = new Fl_Button(975, 385, 185, 28, "Resume Process");
-        resume_btn->box(FL_RFLAT_BOX);
-        resume_btn->color(ACCENT_BLUE);
-        resume_btn->labelcolor(FL_WHITE);
-        resume_btn->callback(resume_cb);
-
-        Fl_Button *terminate_btn = new Fl_Button(975, 420, 185, 28, "Terminate Process");
-        terminate_btn->box(FL_RFLAT_BOX);
-        terminate_btn->color(ACCENT_RED);
-        terminate_btn->labelcolor(FL_WHITE);
-        terminate_btn->callback(terminate_cb);
 
         // Event Stream
         StyledBox *log_box = new StyledBox(20, 645, 1160, 140, "Persistent Event Stream");
@@ -1435,7 +1480,7 @@ public:
         view_log_btn->callback(view_logs_cb);
 
         // Buttons
-        Fl_Button *create_btn = new Fl_Button(580, 320, 130, 30, "+ Create Process");
+        Fl_Button *create_btn = new Fl_Button(1035, 320, 130, 30, "+ Create Process");
         create_btn->box(FL_RFLAT_BOX);
         create_btn->color(ACCENT_BLUE);
         create_btn->labelcolor(FL_WHITE);
