@@ -58,23 +58,246 @@ public:
     }
 };
 
-// Process Table using Fl_Browser for simplicity
-class ProcessBrowser : public Fl_Browser {
+static void show_process_popup(int pid);
+
+// Process Table using Fl_Table_Row with Actions column
+class ProcessTable : public Fl_Table_Row {
+    static const int COLS = 7;
+    int col_widths[COLS];
+    const char* headers[COLS];
+
+    const char* cell_text(int row, int col) {
+        if (row < 0 || row >= process_count) return "";
+        static char buf[64];
+        switch (col) {
+            case 0: snprintf(buf, sizeof(buf), "%d", process_table[row].pid); break;
+            case 1: return process_table[row].name;
+            case 2: return state_to_string(get_process_state(process_table[row].pid));
+            case 3: snprintf(buf, sizeof(buf), "%d", process_table[row].priority); break;
+            case 4: snprintf(buf, sizeof(buf), "%d ms", process_table[row].burst_time); break;
+            case 5: snprintf(buf, sizeof(buf), "%d", get_process_memory(process_table[row].pid)); break;
+            default: return "";
+        }
+        return buf;
+    }
+
+    void draw_btn(int bx, int by, int bw, int bh, const char* label, Fl_Color color) {
+        fl_draw_box(FL_RFLAT_BOX, bx, by, bw, bh, color);
+        fl_color(FL_WHITE);
+        fl_font(FL_HELVETICA_BOLD, 10);
+        fl_draw(label, bx, by, bw, bh, FL_ALIGN_CENTER);
+    }
+
 public:
-    ProcessBrowser(int x_pos, int y_pos, int width, int height, const char* label_str = 0) : Fl_Browser(x_pos, y_pos, width, height, label_str) {
-        static int widths[] = {80, 150, 100, 80, 80, 80, 0};
-        column_widths(widths);
-        column_char('\t');
+    ProcessTable(int x_pos, int y_pos, int width, int height)
+        : Fl_Table_Row(x_pos, y_pos, width, height, 0) {
+        col_widths[0] = 60;
+        col_widths[1] = 150;
+        col_widths[2] = 90;
+        col_widths[3] = 60;
+        col_widths[4] = 70;
+        col_widths[5] = 70;
+        col_widths[6] = 170;
+        headers[0] = "PID";
+        headers[1] = "Task Name";
+        headers[2] = "State";
+        headers[3] = "Priority";
+        headers[4] = "Burst Time";
+        headers[5] = "Memory (KB)";
+        headers[6] = "Actions";
+
+        for (int i = 0; i < COLS; i++)
+            col_width(i, col_widths[i]);
+
+        rows(0);
+        cols(COLS);
+        row_header(0);
+        col_header(1);
+        col_resize(0);
+        row_height_all(24);
+        when(FL_WHEN_RELEASE);
         color(SURFACE_COLOR);
-        selection_color(SURFACE_COLOR);
-        textcolor(TEXT_PRIMARY);
-        textsize(12);
         box(FL_NO_BOX);
-        scrollbar.box(FL_NO_BOX);
-        scrollbar.color(SURFACE_COLOR);
-        scrollbar.selection_color(SURFACE_COLOR);
+        callback(table_cb, this);
+    }
+
+    static void table_cb(Fl_Widget*, void* data) {
+        ProcessTable *t = (ProcessTable*)data;
+        int r = t->callback_row();
+        int c = t->callback_col();
+        if (c == 6 && r >= 0 && r < process_count) {
+            show_process_popup(process_table[r].pid);
+        }
+        Fl::flush();
+    }
+
+    void draw_cell(TableContext context, int row, int col, int cx, int cy, int cw, int ch) override {
+        switch (context) {
+        case CONTEXT_COL_HEADER:
+            if (col >= 0 && col < COLS) {
+                fl_draw_box(FL_FLAT_BOX, cx, cy, cw, ch, fl_rgb_color(0x1A, 0x22, 0x2E));
+                fl_color(TEXT_PRIMARY);
+                fl_font(FL_HELVETICA_BOLD, 11);
+                fl_draw(headers[col], cx + 4, cy + ch - 6);
+            }
+            break;
+
+        case CONTEXT_CELL:
+            if (row < 0 || row >= process_count) break;
+            fl_color(BG_COLOR);
+            fl_rectf(cx, cy, cw, ch);
+            if (col >= 0 && col < 6) {
+                fl_color(TEXT_SECONDARY);
+                fl_font(FL_COURIER, 11);
+                fl_draw(cell_text(row, col), cx + 4, cy + ch - 6);
+            } else if (col == 6) {
+                draw_btn(cx + 4, cy + 2, cw - 8, ch - 4, "Manage", ACCENT_BLUE);
+            }
+            break;
+
+        default:
+            break;
+        }
     }
 };
+
+// Popup with action buttons for a single process
+struct ProcessActionData {
+    int pid;
+    int action;
+};
+
+static void proc_action_btn_cb(Fl_Widget*, void* v) {
+    ProcessActionData *d = (ProcessActionData*)v;
+    if (d->action == 1)      suspend_process(d->pid);
+    else if (d->action == 2) resume_process(d->pid);
+    else if (d->action == 3) terminate_process(d->pid);
+    delete d;
+}
+
+static void alloc_submit_cb(Fl_Widget*, void* v) {
+    struct AllocD { Fl_Window *win; int pid; Fl_Int_Input *inputs[3]; };
+    AllocD *d = (AllocD*)v;
+    int request[3];
+    for (int i = 0; i < 3; i++)
+        request[i] = d->inputs[i] ? atoi(d->inputs[i]->value()) : 0;
+    request_resources(d->pid, request);
+    d->win->hide();
+    delete d;
+}
+
+static void alloc_resources_cb(Fl_Widget*, void* v) {
+    int pid = *(int*)v;
+    delete (int*)v;
+    int proc_idx = find_process_by_pid(pid);
+
+    int declared = 0;
+    for (int i = 0; i < NUM_RESOURCES; i++)
+        if (max_need[proc_idx][i] > 0) declared++;
+
+    if (declared == 0) {
+        Fl_Window *popup = new Fl_Window(280, 70, "Allocate Resources");
+        popup->color(BG_COLOR);
+        Fl_Box *msg = new Fl_Box(10, 20, 260, 30, "No resources declared for this process.");
+        msg->align(FL_ALIGN_CENTER);
+        msg->labelcolor(TEXT_SECONDARY);
+        msg->labelsize(11);
+        popup->end();
+        popup->set_modal();
+        popup->show();
+        return;
+    }
+
+    int popup_h = 50 + declared * 35;
+    Fl_Window *popup = new Fl_Window(280, popup_h, "Allocate Resources");
+    popup->color(BG_COLOR);
+
+    struct AllocD { Fl_Window *win; int pid; Fl_Int_Input *inputs[3]; };
+    AllocD *d = new AllocD;
+    d->win = popup;
+    d->pid = pid;
+    for (int i = 0; i < 3; i++) d->inputs[i] = NULL;
+
+    int y = 10;
+    for (int i = 0; i < NUM_RESOURCES; i++) {
+        if (max_need[proc_idx][i] > 0) {
+            d->inputs[i] = new Fl_Int_Input(120, y, 60, 28, resource_names[i]);
+            d->inputs[i]->value("0");
+            d->inputs[i]->textcolor(TEXT_PRIMARY);
+            d->inputs[i]->textfont(FL_COURIER);
+            d->inputs[i]->color(SURFACE_COLOR);
+            d->inputs[i]->labelcolor(TEXT_PRIMARY);
+            d->inputs[i]->labelsize(11);
+            y += 35;
+        }
+    }
+
+    Fl_Button *submit = new Fl_Button(90, y + 5, 100, 30, "Allocate");
+    submit->box(FL_RFLAT_BOX);
+    submit->color(ACCENT_GREEN);
+    submit->labelcolor(FL_WHITE);
+    submit->callback(alloc_submit_cb, d);
+
+    popup->end();
+    popup->set_modal();
+    popup->show();
+}
+
+void show_process_popup(int pid) {
+    if (process_count == 0) return;
+
+    int proc_idx = find_process_by_pid(pid);
+    char title[64];
+    snprintf(title, sizeof(title), "Process %d: %s", pid, process_table[proc_idx].name);
+    Fl_Window *popup = new Fl_Window(400, 80, title);
+    popup->color(BG_COLOR);
+
+    int y = 15;
+    int x = 10;
+
+    int *pid_ptr = new int;
+    *pid_ptr = pid;
+    Fl_Button *alloc = new Fl_Button(x, y, 50, 28, "Alloc");
+    alloc->box(FL_RFLAT_BOX);
+    alloc->color(ACCENT_GREEN);
+    alloc->labelcolor(FL_WHITE);
+    alloc->labelsize(10);
+    alloc->callback(alloc_resources_cb, pid_ptr);
+    x += 55;
+
+    ProcessActionData *sd = new ProcessActionData;
+    sd->pid = pid; sd->action = 1;
+    Fl_Button *sus = new Fl_Button(x, y, 64, 28, "Suspend");
+    sus->box(FL_RFLAT_BOX);
+    sus->color(ACCENT_ORANGE);
+    sus->labelcolor(FL_WHITE);
+    sus->labelsize(10);
+    sus->callback(proc_action_btn_cb, sd);
+    x += 69;
+
+    ProcessActionData *rd = new ProcessActionData;
+    rd->pid = pid; rd->action = 2;
+    Fl_Button *res = new Fl_Button(x, y, 60, 28, "Resume");
+    res->box(FL_RFLAT_BOX);
+    res->color(ACCENT_BLUE);
+    res->labelcolor(FL_WHITE);
+    res->labelsize(10);
+    res->callback(proc_action_btn_cb, rd);
+    x += 65;
+
+    ProcessActionData *td = new ProcessActionData;
+    td->pid = pid; td->action = 3;
+    Fl_Button *ter = new Fl_Button(x, y, 72, 28, "Terminate");
+    ter->box(FL_RFLAT_BOX);
+    ter->color(ACCENT_RED);
+    ter->labelcolor(FL_WHITE);
+    ter->labelsize(10);
+    ter->callback(proc_action_btn_cb, td);
+
+    popup->end();
+    popup->set_modal();
+    popup->show();
+}
 
 struct CreateProcessDialogData {
     Fl_Window *win;
@@ -515,7 +738,7 @@ extern "C" void gui_error_callback(const char* msg) {
 }
 
 class MiniOSDashboard : public Fl_Window {
-    ProcessBrowser *proc_table;
+    ProcessTable *proc_table;
     Fl_Browser *event_stream;
     MemoryBarWidget *mem_bar;
     GanttWidget *gantt_widget;
@@ -523,20 +746,8 @@ class MiniOSDashboard : public Fl_Window {
 
     void update_gui() {
         // Update Processes
-        proc_table->clear();
-        proc_table->add("@bPID\t@bTask Name\t@bState\t@bPriority\t@bBurst Time\t@bMemory (KB)");
-        for (int i = 0; i < process_count; i++) {
-            int pid = process_table[i].pid;
-            char buf[256];
-            sprintf(buf, "%d\t%s\t%s\t%d\t%d\t%d", 
-                    pid, 
-                    process_table[i].name, 
-                    state_to_string(get_process_state(pid)),
-                    process_table[i].priority,
-                    process_table[i].burst_time,
-                    get_process_memory(pid));
-            proc_table->add(buf);
-        }
+        proc_table->rows(process_count);
+        proc_table->redraw();
 
         
         if (is_safe_state()) {
@@ -884,6 +1095,50 @@ class MiniOSDashboard : public Fl_Window {
     static void resume_cb(Fl_Widget*, void*)   { make_pid_popup("Resume",    1, ACCENT_GREEN);  }
     static void terminate_cb(Fl_Widget*, void*){ make_pid_popup("Terminate", 2, ACCENT_RED);    }
 
+    // ---- Process Manager (popup listing processes with Manage buttons) ----
+    static void manage_processes_cb(Fl_Widget*, void*) {
+        if (process_count == 0) return;
+
+        int ph = process_count * 34 + 30;
+        if (ph > 400) ph = 400;
+        Fl_Window *popup = new Fl_Window(400, ph, "Process Manager");
+        popup->color(BG_COLOR);
+
+        for (int i = 0; i < process_count; i++) {
+            int pid = process_table[i].pid;
+            int y = i * 34 + 10;
+
+            char label[128];
+            snprintf(label, sizeof(label), "%d: %s", pid, process_table[i].name);
+
+            Fl_Box *lbl = new Fl_Box(10, y, 180, 28, label);
+            lbl->align(FL_ALIGN_LEFT | FL_ALIGN_CENTER);
+            lbl->color(BG_COLOR);
+            lbl->labelcolor(TEXT_PRIMARY);
+            lbl->labelfont(FL_COURIER);
+            lbl->labelsize(11);
+
+            int *pid_ptr = new int;
+            *pid_ptr = pid;
+            Fl_Button *manage = new Fl_Button(280, y, 100, 28, "Manage");
+            manage->box(FL_RFLAT_BOX);
+            manage->color(ACCENT_BLUE);
+            manage->labelcolor(FL_WHITE);
+            manage->labelsize(10);
+            manage->callback(open_single_popup_cb, pid_ptr);
+        }
+
+        popup->end();
+        popup->set_modal();
+        popup->show();
+    }
+
+    static void open_single_popup_cb(Fl_Widget*, void* v) {
+        int pid = *(int*)v;
+        delete (int*)v;
+        show_process_popup(pid);
+    }
+
     static void close_log_viewer_cb(Fl_Widget*, void* v) {
         ((Fl_Window*)v)->hide();
     }
@@ -1138,8 +1393,9 @@ public:
 
         // --- BOTTOM ROW ---
         // Process Widget
-        StyledBox *proc_box = new StyledBox(20, 315, 700, 245, "Process Widget");
-        proc_table = new ProcessBrowser(35, 355, 670, 185);
+        StyledBox *proc_box = new StyledBox(20, 315, 700, 245, "Process Table");
+        proc_table = new ProcessTable(35, 355, 670, 185);
+        proc_table->end();
         
         // Queue Widgets
         StyledBox *ready_q = new StyledBox(960, 310, 220, 145, "Process Management");
