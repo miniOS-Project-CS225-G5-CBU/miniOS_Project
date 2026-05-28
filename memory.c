@@ -135,6 +135,7 @@ void init_memory() {
 void free_memory_internal(int pid, int silent) {
     MemoryBlock *current = memory_list;
     char log_msg[128];
+    int freed_any = 0;
 
     while(current != NULL){
         if(!current->is_free && current->pid == pid){
@@ -147,26 +148,28 @@ void free_memory_internal(int pid, int silent) {
             printf(GRN"Memory freed for PID %d (%d KB)\n"RST, pid, size_kb);
             snprintf(log_msg, sizeof(log_msg), "Memory freed for PID %d (%d KB)", pid, size_kb);
             log_event(log_msg);
-
-            int idx = find_process_by_pid(pid);
-            if (idx != -1 && process_table[idx].state != TERMINATED) {
-                change_state(pid, NEW);
-            }
-
-            if (!silent) {
-                PAUSE_SCREEN();
-                CLEAR_SCREEN();
-            }
-            return;
+            freed_any = 1;
         }
         current = current->next;
     }
-    error_output("Failed to free memory: PID %d not found\n", pid);
-    snprintf(log_msg, sizeof(log_msg), "Failed to free memory: PID %d not found", pid);
-    log_event(log_msg);
-    if (!silent) {
-        PAUSE_SCREEN();
-        CLEAR_SCREEN();
+
+    if (freed_any) {
+        int idx = find_process_by_pid(pid);
+        if (idx != -1 && process_table[idx].state != TERMINATED) {
+            change_state(pid, NEW);
+        }
+        if (!silent) {
+            PAUSE_SCREEN();
+            CLEAR_SCREEN();
+        }
+    } else {
+        error_output("Failed to free memory: PID %d not found\n", pid);
+        snprintf(log_msg, sizeof(log_msg), "Failed to free memory: PID %d not found", pid);
+        log_event(log_msg);
+        if (!silent) {
+            PAUSE_SCREEN();
+            CLEAR_SCREEN();
+        }
     }
 }
 

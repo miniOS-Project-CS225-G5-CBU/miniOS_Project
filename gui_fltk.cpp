@@ -128,9 +128,14 @@ static int try_set_ready(int pid) {
     }
     if (!has_mem) return 0;
 
+    int res_idx = PID_TO_INDEX(pid);
+    int any_declared = 0;
+    int any_allocated = 0;
     for (int i = 0; i < NUM_RESOURCES; i++) {
-        if (max_need[proc_idx][i] > 0 && allocation[proc_idx][i] == 0) return 0;
+        if (max_need[res_idx][i] > 0) any_declared = 1;
+        if (allocation[res_idx][i] > 0) any_allocated = 1;
     }
+    if (any_declared && !any_allocated) return 0;
 
     if (get_process_state(pid) == NEW) {
         change_state(pid, READY);
@@ -236,6 +241,14 @@ public:
             for (int i = 0; i < NUM_RESOURCES; i++)
                 if (max_need[idx][i] > 0) { has_max = 1; break; }
             
+            // Check if process already has memory
+            int has_mem = 0;
+            MemoryBlock *mb = memory_list;
+            while (mb) {
+                if (!mb->is_free && mb->pid == pid) { has_mem = 1; break; }
+                mb = mb->next;
+            }
+            
             int bw = cw / 2 - 4;  // Calculate button width
             
             // If max resources declared: show two buttons (Alloc Res and Alloc Mem)
@@ -246,17 +259,17 @@ public:
                     *pid_ptr = process_table[r].pid;
                     alloc_resources_cb(NULL, pid_ptr);
                 } 
-                // Right button: Allocate Memory
-                else if (rel_x >= 2 + bw + 4 && rel_x <= 2 + bw + 4 + bw) {
+                // Right button: Allocate Memory (only if no memory yet)
+                else if (!has_mem && rel_x >= 2 + bw + 4 && rel_x <= 2 + bw + 4 + bw) {
                     int *pid_ptr = new int;
                     *pid_ptr = process_table[r].pid;
                     alloc_memory_btn_cb(NULL, pid_ptr);
                 }
             } 
-            // If no max resources declared: only show Alloc Mem button (centered)
+            // If no max resources declared: only show Alloc Mem button (centered, if no memory yet)
             else {
                 int start_x = (cw - bw) / 2;
-                if (rel_x >= start_x && rel_x <= start_x + bw) {
+                if (!has_mem && rel_x >= start_x && rel_x <= start_x + bw) {
                     int *pid_ptr = new int;
                     *pid_ptr = process_table[r].pid;
                     alloc_memory_btn_cb(NULL, pid_ptr);
@@ -322,22 +335,38 @@ public:
             // Column 6: Actions buttons (Alloc Res / Alloc Mem)
             else if (col == 6) {
                 int has_max = 0;
+                int has_mem = 0;
                 if (row >= 0 && row < process_count) {
                     int pid = process_table[row].pid;
                     int idx = PID_TO_INDEX(pid);
                     for (int i = 0; i < NUM_RESOURCES; i++)
                         if (max_need[idx][i] > 0) { has_max = 1; break; }
+                    
+                    // Check if process already has memory
+                    MemoryBlock *mb = memory_list;
+                    while (mb) {
+                        if (!mb->is_free && mb->pid == pid) { has_mem = 1; break; }
+                        mb = mb->next;
+                    }
                 }
                 int bw = cw / 2 - 4;  // Calculate button width
                 
                 // If max resources declared: draw two buttons
                 if (has_max) {
                     draw_btn(cx + 2, cy + 2, bw, ch - 4, "Alloc Res", ACCENT_GREEN);
-                    draw_btn(cx + 2 + bw + 4, cy + 2, bw, ch - 4, "Alloc Mem", ACCENT_BLUE);
+                    if (has_mem) {
+                        draw_btn(cx + 2 + bw + 4, cy + 2, bw, ch - 4, "Alloc Mem", fl_rgb_color(0x42, 0x42, 0x42));
+                    } else {
+                        draw_btn(cx + 2 + bw + 4, cy + 2, bw, ch - 4, "Alloc Mem", ACCENT_BLUE);
+                    }
                 } 
                 // If no max resources declared: draw one centered button
                 else {
-                    draw_btn(cx + (cw - bw) / 2, cy + 2, bw, ch - 4, "Alloc Mem", ACCENT_BLUE);
+                    if (has_mem) {
+                        draw_btn(cx + (cw - bw) / 2, cy + 2, bw, ch - 4, "Alloc Mem", fl_rgb_color(0x42, 0x42, 0x42));
+                    } else {
+                        draw_btn(cx + (cw - bw) / 2, cy + 2, bw, ch - 4, "Alloc Mem", ACCENT_BLUE);
+                    }
                 }
             } 
             // Column 7: Suspend button (two vertical bars icon)
@@ -460,20 +489,30 @@ static void alloc_mem_submit_cb(Fl_Widget*, void* v) {
     int proc_idx = find_process_by_pid(d->pid);
     if (proc_idx < 0) { d->win->hide(); delete d; return; }
 
-    set_algorithm((allocStrategies)d->strategy->value());
-    int result = alloc_memory(d->pid, process_table[proc_idx].memory_required);
-    if (result != -1) {
-        char log_msg[128];
-        snprintf(log_msg, sizeof(log_msg),
-                 "Allocated %d KB to PID %d (%s)",
-                 process_table[proc_idx].memory_required, d->pid,
-                 process_table[proc_idx].name);
-        log_event(log_msg);
-        try_set_ready(d->pid);
+    // Check if process already has memory
+    int has_mem = 0;
+    MemoryBlock *mb = memory_list;
+    while (mb) {
+        if (!mb->is_free && mb->pid == d->pid) { has_mem = 1; break; }
+        mb = mb->next;
     }
-    latest_activity = "Memory allocated for PID " + std::to_string(d->pid);
-    latest_activity_time = time(NULL);
-    latest_is_mem_event = true;
+
+    if (!has_mem) {
+        set_algorithm((allocStrategies)d->strategy->value());
+        int result = alloc_memory(d->pid, process_table[proc_idx].memory_required);
+        if (result != -1) {
+            char log_msg[128];
+            snprintf(log_msg, sizeof(log_msg),
+                     "Allocated %d KB to PID %d (%s)",
+                     process_table[proc_idx].memory_required, d->pid,
+                     process_table[proc_idx].name);
+            log_event(log_msg);
+            try_set_ready(d->pid);
+        }
+        latest_activity = "Memory allocated for PID " + std::to_string(d->pid);
+        latest_activity_time = time(NULL);
+        latest_is_mem_event = true;
+    }
 
     d->win->hide();
     delete d;
@@ -775,6 +814,8 @@ class GanttWidget : public Fl_Widget {
     static Fl_Color state_color;
     static const char* resume_error_text;
     static time_t resume_error_start_time;
+    static int warning_batch;
+    static time_t warning_cycle_start;
 public:
     GanttWidget(int x_pos, int y_pos, int width, int height)
         : Fl_Widget(x_pos, y_pos, width, height, 0) {}
@@ -791,274 +832,277 @@ public:
 
     void draw() override {
         fl_draw_box(FL_RFLAT_BOX, x(), y(), w(), h(), fl_rgb_color(0x15, 0x1B, 0x24));
-
-        // Title
         fl_color(fl_rgb_color(0xE0, 0xE0, 0xE0));
         fl_font(FL_HELVETICA_BOLD, 13);
         fl_draw("Live Activities", x() + 15, y() + 20);
 
-        // System State (bottom-center) — drawn early to avoid early returns
-        if (state_text) {
-            fl_font(FL_HELVETICA_BOLD, 14);
-            fl_color(state_color);
-            fl_draw(state_text, x(), y() + h() - 22, w(), 0, FL_ALIGN_CENTER);
-        }
-
+        int split_x = x() + (w() * 3 / 4);
         time_t now = time(NULL);
-        
-        // Check for resume error message first
+
+        // --- Resume error (full-widget overlay) ---
         if (resume_error_text && resume_error_start_time != 0) {
-            double time_since_error = difftime(now, resume_error_start_time);
-            if (time_since_error < 3.0) {
-                // Show error message for first 3 seconds
+            double errt = difftime(now, resume_error_start_time);
+            if (errt < 3.0) {
                 fl_color(ACCENT_RED);
                 fl_font(FL_HELVETICA_BOLD, 21);
                 fl_draw(resume_error_text, x(), y(), w(), h(), FL_ALIGN_CENTER);
                 return;
-            } else if (time_since_error >= 3.0 && time_since_error < 8.0) {
-                // Show the resource allocation hint for next 5 seconds
+            } else if (errt < 8.0) {
                 fl_color(fl_rgb_color(0x90, 0xA4, 0xAE));
                 fl_font(FL_HELVETICA_ITALIC, 21);
                 fl_draw("Hint: Use 'Alloc Res' in the Actions column to allocate more resources.", x(), y(), w(), h(), FL_ALIGN_CENTER);
                 return;
             } else {
-                // Clear the error after 8 seconds
                 resume_error_text = nullptr;
                 resume_error_start_time = 0;
             }
         }
 
+        // ============================================================
+        // RIGHT PANEL (25%) ── Always visible status sidebar
+        // ============================================================
+        int rp_x = split_x + 8;
+        int rp_w = x() + w() - 10 - rp_x;
+
+        fl_color(fl_rgb_color(0x37, 0x47, 0x51));
+        fl_line(split_x, y() + 25, split_x, y() + h() - 5);
+
+        fl_color(TEXT_PRIMARY);
+        fl_font(FL_HELVETICA_BOLD, 11);
+        fl_draw("System Status", rp_x, y() + 20);
+
+        int new_cnt = 0, ready_cnt = 0, running_cnt = 0, waiting_cnt = 0, term_cnt = 0;
+        for (int i = 0; i < process_count; i++) {
+            switch (get_process_state(process_table[i].pid)) {
+                case NEW:       new_cnt++;    break;
+                case READY:     ready_cnt++;  break;
+                case RUNNING:   running_cnt++; break;
+                case WAITING:   waiting_cnt++; break;
+                case TERMINATED: term_cnt++;  break;
+            }
+        }
+        struct { const char* name; int count; Fl_Color dot; } states[5] = {
+            {"NEW",    new_cnt,    ACCENT_ORANGE},
+            {"READY",  ready_cnt,  ACCENT_GREEN},
+            {"RUNNING", running_cnt, ACCENT_BLUE},
+            {"WAITING", waiting_cnt, fl_rgb_color(0xFF, 0x98, 0x00)},
+            {"TERM",   term_cnt,   fl_rgb_color(0x78, 0x78, 0x78)}
+        };
+        int sy = y() + 35;
+        fl_font(FL_COURIER_BOLD, 11);
+        for (int i = 0; i < 5; i++) {
+            fl_color(states[i].dot);
+            fl_rectf(rp_x, sy - 6, 8, 8);
+            fl_color(TEXT_PRIMARY);
+            char line[32];
+            snprintf(line, sizeof(line), "%s  %d", states[i].name, states[i].count);
+            fl_draw(line, rp_x + 14, sy);
+            sy += 16;
+        }
+
+        sy += 2;
+        fl_color(fl_rgb_color(0x37, 0x47, 0x51));
+        fl_line(rp_x, sy, rp_x + rp_w, sy);
+        sy += 8;
+
+        struct { const char* name; int val; int max; } res[3] = {
+            {"Vehicles",    available[0], 5},
+            {"Radios",      available[1], 3},
+            {"Medical Kits", available[2], 4}
+        };
+        fl_font(FL_COURIER, 9);
+        for (int i = 0; i < 3; i++) {
+            char lbl[32];
+            snprintf(lbl, sizeof(lbl), "%s: %d/%d", res[i].name, res[i].val, res[i].max);
+            fl_color(res[i].val == 0 ? ACCENT_RED : TEXT_SECONDARY);
+            fl_draw(lbl, rp_x, sy - 2);
+            int bar_y = sy + 6;
+            fl_draw_box(FL_FLAT_BOX, rp_x, bar_y, rp_w, 8, fl_rgb_color(0x2A, 0x2A, 0x2A));
+            int fw = res[i].max > 0 ? (int)((float)res[i].val / res[i].max * rp_w) : 0;
+            if (fw > 0) {
+                Fl_Color bc = res[i].val == 0 ? ACCENT_RED : (res[i].val <= res[i].max / 2 ? ACCENT_ORANGE : ACCENT_GREEN);
+                fl_draw_box(FL_FLAT_BOX, rp_x, bar_y, fw, 8, bc);
+            }
+            sy += 22;
+        }
+
+        if (state_text) {
+            fl_font(FL_HELVETICA_BOLD, 12);
+            fl_color(state_color);
+            fl_draw(state_text, rp_x, y() + h() - 12, rp_w, 0, FL_ALIGN_LEFT);
+        }
+
+        // ============================================================
+        // LEFT PANEL (75%) ── Dynamic content, big & visible
+        // ============================================================
+        int lp_x = x() + 18;
+        int lp_w = split_x - 18 - 12;
+        int content_y = y() + 32;
+
+        int used_mem = 0, total_mem = 0;
+        MemoryBlock* mb = memory_list;
+        while (mb) { total_mem += mb->size; if (!mb->is_free) used_mem += mb->size; mb = mb->next; }
+        float usage_pct = total_mem > 0 ? (float)used_mem / total_mem * 100.0f : 0;
+
+        bool res_exhausted = false;
+        const char* exhausted_name = "";
+        for (int i = 0; i < NUM_RESOURCES; i++) {
+            if (available[i] == 0) { res_exhausted = true; exhausted_name = resource_names[i]; break; }
+        }
+
         bool show_gantt = (!gantt_data.empty()) && (difftime(now, gantt_chart_time) <= 10.0);
 
-        if (!show_gantt) {
-            double time_since_activity = difftime(now, latest_activity_time);
-            bool force_recent = (!latest_activity.empty() && time_since_activity < 5.0);
-            bool force_mem    = (latest_is_mem_event && time_since_activity >= 5.0 && time_since_activity < 10.0);
-
-            if (force_mem) {
-                // Draw a visual memory stats display
-                fl_color(fl_rgb_color(0xE0, 0xE0, 0xE0));
-                fl_font(FL_HELVETICA_BOLD, 14);
-                fl_draw("Memory Stats", x() + 20, y() + 38);
-
-                int used_mem = 0, total_mem = 0, num_blocks = 0, free_blocks = 0, used_blocks = 0;
-                MemoryBlock* mb = memory_list;
-                while(mb) {
-                    total_mem += mb->size;
-                    if (!mb->is_free) { used_mem += mb->size; used_blocks++; }
-                    else free_blocks++;
-                    num_blocks++;
-                    mb = mb->next;
-                }
-                float usage_pct = total_mem > 0 ? (float)used_mem / total_mem * 100.0f : 0;
-
-                // Usage bar
-                int bar_x = x() + 20, bar_y = y() + 50, bar_w = w() - 40, bar_h = 28;
-                fl_draw_box(FL_FLAT_BOX, bar_x, bar_y, bar_w, bar_h, fl_rgb_color(0x2A, 0x2A, 0x2A));
-                int fill_w = (int)((float)used_mem / total_mem * bar_w);
-                if (fill_w > 0) {
-                    Fl_Color bar_col = usage_pct > 80 ? ACCENT_RED : (usage_pct > 50 ? ACCENT_ORANGE : ACCENT_GREEN);
-                    fl_draw_box(FL_FLAT_BOX, bar_x, bar_y, fill_w, bar_h, bar_col);
-                }
-                char pct_buf[32];
-                snprintf(pct_buf, sizeof(pct_buf), "%.1f%%", usage_pct);
-                fl_color(FL_WHITE);
-                fl_font(FL_HELVETICA_BOLD, 13);
-                fl_draw(pct_buf, bar_x, bar_y, bar_w, bar_h, FL_ALIGN_CENTER);
-
-                // Block details underneath
-                int info_y = bar_y + bar_h + 15;
-                fl_color(fl_rgb_color(0x90, 0xA4, 0xAE));
-                fl_font(FL_COURIER, 13);
-
-                char line1[128], line2[128], line3[128];
-                snprintf(line1, sizeof(line1), "Used: %d KB / %d KB", used_mem/1024, total_mem/1024);
-                snprintf(line2, sizeof(line2), "Free: %d KB", (total_mem - used_mem)/1024);
-                snprintf(line3, sizeof(line3), "Blocks: %d total (%d used, %d free)", num_blocks, used_blocks, free_blocks);
-                fl_draw(line1, x() + 20, info_y, w() - 40, 18, FL_ALIGN_LEFT);
-                fl_draw(line2, x() + 20, info_y + 22, w() - 40, 18, FL_ALIGN_LEFT);
-                fl_draw(line3, x() + 20, info_y + 44, w() - 40, 18, FL_ALIGN_LEFT);
-
-                // Block visualization
-                int blk_y = info_y + 72;
-                int blk_w = w() - 40;
-                double total_sqrt = 0;
-                mb = memory_list;
-                while(mb) { total_sqrt += std::sqrt((double)mb->size); mb = mb->next; }
-                mb = memory_list;
-                int cur_x = x() + 20;
-                while(mb) {
-                    int bw = (int)(std::sqrt((double)mb->size) / total_sqrt * blk_w);
+        if (show_gantt) {
+            int total_time = 0;
+            for (auto &e : gantt_data) total_time += e.duration;
+            if (total_time > 0) {
+                int bar_h = 24, bar_y = content_y;
+                int cur_x = lp_x;
+                for (size_t i = 0; i < gantt_data.size(); i++) {
+                    auto &e = gantt_data[i];
+                    int bw = (int)((float)e.duration / total_time * lp_w);
                     if (bw < 2) bw = 2;
-                    Fl_Color c = mb->is_free ? ACCENT_GREEN : fl_rgb_color(0x78, 0x78, 0x78);
-                    fl_draw_box(FL_FLAT_BOX, cur_x, blk_y, bw - 1, 20, c);
-                    if (bw > 25) {
-                        fl_color(FL_WHITE);
-                        fl_font(FL_HELVETICA, 9);
-                        char blk_lbl[32];
-                        snprintf(blk_lbl, sizeof(blk_lbl), "%dK", mb->size/1024);
-                        fl_draw(blk_lbl, cur_x + 2, blk_y, bw - 4, 20, FL_ALIGN_CENTER);
-                    }
+                    fl_draw_box(FL_FLAT_BOX, cur_x, bar_y, bw, bar_h, e.color);
+                    fl_color(FL_WHITE);
+                    fl_font(FL_HELVETICA_BOLD, 11);
+                    fl_draw(e.name, cur_x + 3, bar_y + bar_h / 2 + 4, bw - 6, 0, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
                     cur_x += bw;
-                    mb = mb->next;
                 }
+
+                int my = bar_y + bar_h + 12;
+                if (gantt_metrics.valid) {
+                    char m1[96], m2[96];
+                    snprintf(m1, sizeof(m1), "Avg Wait: %.2f ms", gantt_metrics.avg_wait);
+                    snprintf(m2, sizeof(m2), "Avg TAT: %.2f ms  CPU: %.2f%%", gantt_metrics.avg_turnaround, gantt_metrics.cpu_util);
+                    fl_font(FL_COURIER_BOLD, 13);
+                    fl_color(ACCENT_BLUE);
+                    fl_draw(m1, lp_x, my, lp_w / 3, 18, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
+                    fl_draw(m2, lp_x + lp_w / 3, my, lp_w / 3, 18, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
+
+                    if (gantt_history.size() >= 1) {
+                        float prev_wait = gantt_history.back().metrics.avg_wait;
+                        float delta = gantt_metrics.avg_wait - prev_wait;
+                        const char* arrow;
+                        Fl_Color ac;
+                        if (delta < -1.0f) { arrow = "↓ better"; ac = ACCENT_GREEN; }
+                        else if (delta > 1.0f) { arrow = "↑ worse"; ac = ACCENT_RED; }
+                        else { arrow = "→ stable"; ac = ACCENT_ORANGE; }
+                        fl_color(ac);
+                        fl_draw(arrow, lp_x + lp_w * 2 / 3, my, lp_w / 3, 18, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
+                    }
+                }
+
+                int mm_y = (gantt_metrics.valid ? my + 22 : my + 6);
+                fl_draw_box(FL_FLAT_BOX, lp_x, mm_y, lp_w, 16, fl_rgb_color(0x2A, 0x2A, 0x2A));
+                int mw = (int)(usage_pct / 100.0f * lp_w);
+                if (mw > 0) {
+                    Fl_Color mc = usage_pct > 80 ? ACCENT_RED : (usage_pct > 50 ? ACCENT_ORANGE : ACCENT_GREEN);
+                    fl_draw_box(FL_FLAT_BOX, lp_x, mm_y, mw, 16, mc);
+                }
+                char meml[64];
+                snprintf(meml, sizeof(meml), "Memory: %.0f%% used", usage_pct);
+                fl_color(FL_WHITE);
+                fl_font(FL_HELVETICA_BOLD, 11);
+                fl_draw(meml, lp_x + 3, mm_y + 12, lp_w - 6, 0, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
 
                 return;
             }
-
-            if (force_recent) {
-                fl_color(fl_rgb_color(0xB0, 0xBE, 0xC5));
-                fl_font(FL_HELVETICA_BOLD, 21);
-                std::string msg = "Recent Activity: " + latest_activity;
-                fl_draw(msg.c_str(), x(), y(), w(), h(), FL_ALIGN_CENTER);
-                return;
-            }
-
-            // Normal hint rotation
-            std::vector<std::string> hints;
-
-            if (!gantt_data.empty()) {
-                hints.push_back("Hint: Click the 'Gantt Chart' button at the top right to view the recent chart.");
-            }
-
-            if (process_count == 0) {
-                hints.push_back("First Create a process.");
-                hints.push_back("Click the '+ Create Process' button in the top right to get started.");
-            } else {
-                int has_new = 0, has_ready = 0, has_waiting = 0;
-                for (int i = 0; i < process_count; i++) {
-                    int s = get_process_state(process_table[i].pid);
-                    if (s == NEW) has_new = 1;
-                    if (s == READY) has_ready = 1;
-                    if (s == WAITING) has_waiting = 1;
-                }
-                
-                if (has_new) {
-                    hints.push_back("Hint: A NEW process requires Memory and Resources to become READY.");
-                    hints.push_back("Use 'Alloc Mem' and 'Alloc Res' in the Actions column.");
-                }
-                if (has_ready) {
-                    hints.push_back("Hint: You have READY processes! Click 'Run Scheduler' to execute them.");
-                }
-                if (has_waiting) {
-                    hints.push_back("Hint: Some processes are WAITING. They might need more resources.");
-                }
-            }
-
-            {
-                char res[128];
-                snprintf(res, sizeof(res), "Resources: Vehicles: %d/5 | Radios: %d/3 | Medical Kits: %d/4",
-                         available[0], available[1], available[2]);
-                hints.push_back(res);
-            }
-
-            if (hints.empty()) {
-                hints.push_back("No scheduling data yet. Run the scheduler to see the chart.");
-            }
-
-            int hint_idx = (now / 5) % hints.size();
-
-            fl_color(fl_rgb_color(0x90, 0xA4, 0xAE));
-            fl_font(FL_HELVETICA_ITALIC, 21);
-            fl_draw(hints[hint_idx].c_str(), x(), y(), w(), h(), FL_ALIGN_CENTER);
-            return;
         }
 
-        // Calculate total time
-        int total_time = 0;
-        for (auto &e : gantt_data) total_time += e.duration;
-        if (total_time == 0) return;
+        // --- Stacked Warnings (up to 3, sized by count) ---
+        struct Warning { std::string text; Fl_Color color; };
+        std::vector<Warning> warnings;
 
-        const int pad_l = 20, pad_r = 20, pad_t = 35, pad_b = 45;
-        int draw_w = w() - pad_l - pad_r;
-        int bar_h  = 36;
-        int bar_y  = y() + pad_t;
-
-        // Draw bars
-        int cur_x = x() + pad_l;
-        for (int i = 0; i < (int)gantt_data.size(); i++) {
-            auto &e = gantt_data[i];
-            int bw = (int)((float)e.duration / total_time * draw_w);
-            if (bw < 2) bw = 2;
-
-            // Bar fill
-            fl_draw_box(FL_FLAT_BOX, cur_x, bar_y, bw, bar_h, e.color);
-
-            // Process name inside bar
-            fl_color(FL_WHITE);
-            fl_font(FL_HELVETICA_BOLD, 10);
-            if (bw > 20) fl_draw(e.name, cur_x + 3, bar_y + bar_h / 2 + 4, bw - 6, 0, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
-
-            // Start time label below bar
-            char ts[16];
-            snprintf(ts, sizeof(ts), "%d", e.start);
-            fl_color(fl_rgb_color(0x90, 0xA4, 0xAE));
-            fl_font(FL_HELVETICA, 9);
-            fl_draw(ts, cur_x, bar_y + bar_h + 14);
-
-            cur_x += bw;
+        if (res_exhausted)
+            warnings.push_back({"ALERT: No " + std::string(exhausted_name) + " available", ACCENT_RED});
+        if (process_count >= MAX_PROCESSES)
+            warnings.push_back({"ALERT: Process table full — terminate a process", ACCENT_RED});
+        else if (process_count >= 8) {
+            char buf[64];
+            snprintf(buf, sizeof(buf), "Warning: %d/%d processes — near max capacity", process_count, MAX_PROCESSES);
+            warnings.push_back({buf, ACCENT_ORANGE});
         }
-
-        // End time label
-        char ts_end[16];
-        snprintf(ts_end, sizeof(ts_end), "%d ms", total_time);
-        fl_color(fl_rgb_color(0x90, 0xA4, 0xAE));
-        fl_font(FL_HELVETICA, 9);
-        fl_draw(ts_end, x() + pad_l + draw_w - 30, bar_y + bar_h + 14);
-
-        // Time-axis line
-        fl_color(fl_rgb_color(0x37, 0x47, 0x51));
-        fl_line(x() + pad_l, bar_y + bar_h + 2, x() + pad_l + draw_w, bar_y + bar_h + 2);
-
-        // --- Per-process scheduling table ---
-        int table_y = bar_y + bar_h + 28;
-        if (!gantt_table.empty()) {
-            // Header
-            fl_font(FL_HELVETICA_BOLD, 10);
-            fl_color(TEXT_PRIMARY);
-            int cols[5] = {0, 130, 225, 320, 415};
-            fl_draw("Name",       x() + pad_l + cols[0], table_y);
-            fl_draw("Arrival",    x() + pad_l + cols[1], table_y);
-            fl_draw("Burst",      x() + pad_l + cols[2], table_y);
-            fl_draw("Waiting",    x() + pad_l + cols[3], table_y);
-            fl_draw("Turnaround", x() + pad_l + cols[4], table_y);
-
-            // Separator
-            fl_color(fl_rgb_color(0x37, 0x47, 0x51));
-            fl_line(x() + pad_l, table_y + 4, x() + pad_l + draw_w, table_y + 4);
-
-            // Rows
-            fl_font(FL_COURIER, 10);
-            int row_y = table_y + 18;
-            for (auto &r : gantt_table) {
-                char a[12], b[12], w[12], t[12];
-                snprintf(a, sizeof(a), "%d", r.arrival);
-                snprintf(b, sizeof(b), "%d ms", r.burst);
-                snprintf(w, sizeof(w), "%d ms", r.waiting);
-                snprintf(t, sizeof(t), "%d ms", r.turnaround);
-                fl_color(TEXT_SECONDARY);
-                fl_draw(r.name, x() + pad_l + cols[0], row_y);
-                fl_draw(a,      x() + pad_l + cols[1], row_y);
-                fl_draw(b,      x() + pad_l + cols[2], row_y);
-                fl_draw(w,      x() + pad_l + cols[3], row_y);
-                fl_draw(t,      x() + pad_l + cols[4], row_y);
-                row_y += 15;
+        if (usage_pct > 80.0f)
+            warnings.push_back({"Memory pressure high — run processes before adding more", ACCENT_ORANGE});
+        if (new_cnt > 0) {
+            for (int i = 0; i < process_count; i++) {
+                if (get_process_state(process_table[i].pid) == NEW) {
+                    int idx = PID_TO_INDEX(process_table[i].pid);
+                    int has_res = 0;
+                    for (int j = 0; j < NUM_RESOURCES; j++)
+                        if (max_need[idx][j] > 0) { has_res = 1; break; }
+                    std::string w = "PID " + std::to_string(process_table[i].pid) + " (" + process_table[i].name + ") ";
+                    w += has_res ? "needs Memory + Resources" : "needs Memory allocation";
+                    warnings.push_back({w, ACCENT_ORANGE});
+                    break;
+                }
             }
         }
+        if (ready_cnt > 0)
+            warnings.push_back({std::to_string(ready_cnt) + " process(es) READY — Run Scheduler", ACCENT_GREEN});
+        if (waiting_cnt > 0)
+            warnings.push_back({"Processes in WAITING — may need more resources", ACCENT_ORANGE});
+        if (process_count == 0)
+            warnings.push_back({"No processes — click '+ Create Process' to begin", ACCENT_BLUE});
 
-        // --- Metrics section below the table ---
-        if (gantt_metrics.valid) {
-            int row_count = (int)gantt_table.size();
-            int my = bar_y + bar_h + 62 + row_count * 15;
-            char m1[64], m2[64], m3[64];
-            snprintf(m1, sizeof(m1), "Avg Wait: %.2f ms", gantt_metrics.avg_wait);
-            snprintf(m2, sizeof(m2), "Avg Turnaround: %.2f ms", gantt_metrics.avg_turnaround);
-            snprintf(m3, sizeof(m3), "CPU Util: %.2f%%", gantt_metrics.cpu_util);
-            fl_font(FL_COURIER_BOLD, 11);
-            fl_color(ACCENT_BLUE);
-            fl_draw(m1, x() + pad_l,       my);
-            fl_draw(m2, x() + pad_l + 170, my);
-            fl_draw(m3, x() + pad_l + 370, my);
+        if (warnings.empty()) {
+            char def[128];
+            snprintf(def, sizeof(def), "Resource pool: %d/%d units available",
+                     available[0] + available[1] + available[2], 5 + 3 + 4);
+            warnings.push_back({def, TEXT_SECONDARY});
+        }
+
+        size_t total_w = warnings.size();
+        size_t start = 0;
+        size_t n = total_w;
+        if (total_w > 3) {
+            n = 3;
+            if (difftime(now, warning_cycle_start) >= 5.0) {
+                int num_batches = (int)((total_w + 2) / 3);
+                warning_batch = (warning_batch + 1) % num_batches;
+                warning_cycle_start = now;
+            }
+            start = warning_batch * 3;
+            if (start + n > total_w) start = total_w - n;
+        } else {
+            warning_batch = 0;
+            warning_cycle_start = now;
+        }
+        int font_sz = n == 1 ? 20 : (n == 2 ? 16 : 14);
+        int line_h  = font_sz + 10;
+        int warn_y = content_y + 6;
+
+        for (size_t i = 0; i < n; i++) {
+            fl_font(FL_HELVETICA_BOLD, font_sz);
+            fl_color(warnings[start + i].color);
+            fl_draw(warnings[start + i].text.c_str(), lp_x, warn_y, lp_w, line_h + 4, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
+            warn_y += line_h + 2;
+        }
+
+        // --- Memory bar (width-clipped) ---
+        int mem_y = warn_y + 4;
+        fl_draw_box(FL_FLAT_BOX, lp_x, mem_y, lp_w, 18, fl_rgb_color(0x2A, 0x2A, 0x2A));
+        int mem_fw = (int)(usage_pct / 100.0f * lp_w);
+        if (mem_fw > 0) {
+            Fl_Color mc = usage_pct > 80 ? ACCENT_RED : (usage_pct > 50 ? ACCENT_ORANGE : ACCENT_GREEN);
+            fl_draw_box(FL_FLAT_BOX, lp_x, mem_y, mem_fw, 18, mc);
+        }
+        char ml[64];
+        MemoryUsageStats mstats = get_usage_stats();
+        snprintf(ml, sizeof(ml), "Memory: %.0f%% used (%d KB payload, %.1f%% frag)",
+                 usage_pct, mstats.total_actual_used / 1024, mstats.frag_percent);
+        fl_color(FL_WHITE);
+        fl_font(FL_HELVETICA_BOLD, 12);
+        fl_draw(ml, lp_x + 4, mem_y + 13, lp_w - 8, 0, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
+
+        // --- Recent activity ---
+        double tsa = difftime(now, latest_activity_time);
+        if (!latest_activity.empty() && tsa < 10.0) {
+            int ay = mem_y + 24;
+            fl_color(fl_rgb_color(0xB0, 0xBE, 0xC5));
+            fl_font(FL_HELVETICA_ITALIC, 13);
+            std::string act = "Last event: " + latest_activity;
+            fl_draw(act.c_str(), lp_x, ay + 10, lp_w, 20, FL_ALIGN_LEFT | FL_ALIGN_CLIP);
         }
     }  // end draw()
 };
@@ -1068,6 +1112,8 @@ const char* GanttWidget::state_text = nullptr;
 Fl_Color GanttWidget::state_color = ACCENT_GREEN;
 const char* GanttWidget::resume_error_text = nullptr;
 time_t GanttWidget::resume_error_start_time = 0;
+int GanttWidget::warning_batch = 0;
+time_t GanttWidget::warning_cycle_start = 0;
 
 class MemoryBarWidget : public Fl_Widget {
     int hovered_block;
@@ -1576,10 +1622,14 @@ class MiniOSDashboard : public Fl_Window {
         s->browser->bottomline(s->browser->size());
 
         change_state(p->pid, RUNNING);
-        split_burst(p->pid, 0);
 
-        // Use 1 second for simulation
-        Fl::repeat_timeout(1.0, sched_complete_cb, s);
+        int original_burst = p->burst_time;
+        split_burst(p->pid);
+        int executed_time = original_burst - process_table[k].remaining_burst_time;
+        if (executed_time < 1) executed_time = 1;
+
+        double delay = executed_time / 1000.0;
+        Fl::repeat_timeout(delay, sched_complete_cb, s);
     }
 
     static void sched_complete_cb(void* v) {
@@ -1713,10 +1763,10 @@ class MiniOSDashboard : public Fl_Window {
         PCB snapshot_buf[MAX_PROCESSES];
         int n = 0;
         for (int i = 0; i < process_count; i++)
-            if (process_table[i].state == READY) snapshot_buf[n++] = process_table[i];
+            if (process_table[i].state == READY || process_table[i].state == WAITING) snapshot_buf[n++] = process_table[i];
 
         if (n == 0) {
-            fl_alert("No processes in READY state to schedule.");
+            fl_alert("No processes in READY or WAITING state to schedule.");
             return;
         }
 

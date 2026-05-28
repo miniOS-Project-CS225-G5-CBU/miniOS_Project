@@ -218,7 +218,7 @@ void resume_process(int pid) {
     PAUSE_SCREEN();
 }
 
-void split_burst(int pid, int slice) {
+void split_burst(int pid) {
     int idx = find_process_by_pid(pid);
     if (idx == -1) {
         error_output("Process with PID %d not found.\n", pid);
@@ -232,7 +232,7 @@ void split_burst(int pid, int slice) {
     // Check if process has no resource needs OR already has all resources
     int has_no_resources = 1;
     for (int i = 0; i < NUM_RESOURCES; i++) {
-        if (max_need[idx][i] > 0) {
+        if (max_need[PID_TO_INDEX(pid)][i] > 0) {
             has_no_resources = 0;
             break;
         }
@@ -248,8 +248,8 @@ void split_burst(int pid, int slice) {
     int total_allocated = 0;
     int total_requested = 0;
     for (int i = 0; i < NUM_RESOURCES; i++) {
-        total_allocated += allocation[idx][i];
-        total_requested += max_need[idx][i];
+        total_allocated += allocation[PID_TO_INDEX(pid)][i];
+        total_requested += max_need[PID_TO_INDEX(pid)][i];
     }
 
     // Calculate the percentage of resources allocated

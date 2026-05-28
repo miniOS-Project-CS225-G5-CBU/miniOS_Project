@@ -45,6 +45,6 @@ void change_state(int pid, ProcessState new_state);
 void terminate_process(int pid);
 void suspend_process(int pid);
 void resume_process(int pid);
-void split_burst(int pid, int slice);
+void split_burst(int pid);
 
 #endif
