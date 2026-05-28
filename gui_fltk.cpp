@@ -231,8 +231,10 @@ public:
             
             // Check if this process has declared max resource needs
             int has_max = 0;
+            int pid = process_table[r].pid;
+            int idx = PID_TO_INDEX(pid);
             for (int i = 0; i < NUM_RESOURCES; i++)
-                if (max_need[r][i] > 0) { has_max = 1; break; }
+                if (max_need[idx][i] > 0) { has_max = 1; break; }
             
             int bw = cw / 2 - 4;  // Calculate button width
             
@@ -321,8 +323,10 @@ public:
             else if (col == 6) {
                 int has_max = 0;
                 if (row >= 0 && row < process_count) {
+                    int pid = process_table[row].pid;
+                    int idx = PID_TO_INDEX(pid);
                     for (int i = 0; i < NUM_RESOURCES; i++)
-                        if (max_need[row][i] > 0) { has_max = 1; break; }
+                        if (max_need[idx][i] > 0) { has_max = 1; break; }
                 }
                 int bw = cw / 2 - 4;  // Calculate button width
                 
@@ -511,7 +515,8 @@ static void alloc_memory_btn_cb(Fl_Widget*, void* v) {
 static void alloc_resources_cb(Fl_Widget*, void* v) {
     int pid = *(int*)v;
     delete (int*)v; //Deletes the dynamically allocated 'pid_ptr' memory 'v'
-    int proc_idx = find_process_by_pid(pid);
+    int proc_table_idx = find_process_by_pid(pid);
+    int proc_idx = PID_TO_INDEX(pid);
 
     int declared = 0;
     for (int i = 0; i < NUM_RESOURCES; i++)

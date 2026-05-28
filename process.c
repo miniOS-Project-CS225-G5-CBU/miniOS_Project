@@ -156,6 +156,7 @@ void terminate_process(int pid) {
 
     change_state(pid, TERMINATED);
     free_memory(pid);
+    release_all_resources(pid);
 
     char log_msg[100];
     snprintf(log_msg, sizeof(log_msg), "Process PID %d terminated | Memory freed: %d KB", pid, memory_to_free);
@@ -225,6 +226,21 @@ void split_burst(int pid, int slice) {
     }
     if (process_table[idx].state != RUNNING) {
         error_output("Process with PID %d is not in RUNNING state.\n", pid);
+        return;
+    }
+
+    // Check if process has no resource needs OR already has all resources
+    int has_no_resources = 1;
+    for (int i = 0; i < NUM_RESOURCES; i++) {
+        if (max_need[idx][i] > 0) {
+            has_no_resources = 0;
+            break;
+        }
+    }
+
+    if (has_no_resources || has_all_resources(pid)) {
+        // No resources needed or all resources available - run to completion
+        process_table[idx].remaining_burst_time = 0;
         return;
     }
 
