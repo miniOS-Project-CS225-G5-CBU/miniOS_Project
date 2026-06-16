@@ -17,6 +17,7 @@
 // Forward declarations
 void append_output(const char *text);
 void append_output_formatted(const char *format, ...);
+void append_sched_output_formatted(const char *format, ...);
 void clear_output(void);
 void refresh_all_displays(void);
 void show_new_process_dialog(GtkWindow *parent);

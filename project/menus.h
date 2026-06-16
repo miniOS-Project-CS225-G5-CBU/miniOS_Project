@@ -10,12 +10,19 @@
  * PLATFORM-SPECIFIC CLEAR/PAUSE MACROS
  * ============================================================ */
 
-#ifdef _WIN32
-    #define CLEAR_SCREEN() system("cls")
-    #define PAUSE_SCREEN() system("pause")
+#ifdef GUI_MODE
+    /* GUI mode: do nothing (GUI handles clearing/pausing) */
+    #define CLEAR_SCREEN() 
+    #define PAUSE_SCREEN() 
 #else
-    #define CLEAR_SCREEN() printf("\033[H\033[2J")
-    #define PAUSE_SCREEN() do { printf("\nPress Enter to continue..."); clear_input_buffer(); } while(0)
+    /* CLI mode: use platform-specific functions */
+    #ifdef _WIN32
+        #define CLEAR_SCREEN() system("cls")
+        #define PAUSE_SCREEN() system("pause")
+    #else
+        #define CLEAR_SCREEN() printf("\033[H\033[2J")
+        #define PAUSE_SCREEN() do { printf("\nPress Enter to continue..."); clear_input_buffer(); } while(0)
+    #endif
 #endif
 
 /* ============================================================

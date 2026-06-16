@@ -14,6 +14,7 @@
 #include "memory.h"
 #include <string.h>
 #include <stdio.h>
+#include "menus.h"
 
 /* ============================================================
  * GLOBAL VARIABLES
@@ -107,6 +108,7 @@ int create_process_with_params(const char* name, int priority, int burst_time, i
     output(msg);
     log_event(msg);
     
+    PAUSE_SCREEN();
     return new_process.pid;
 }
 
@@ -115,7 +117,14 @@ int create_process_with_params(const char* name, int priority, int burst_time, i
  * @deprecated Use create_process_with_params instead
  */
 void create_process() {
-    create_process_with_params("AMBULANCE", 1, 10, 100);
+    printf("------------------Process Creation------------------\n");
+    printf("Enter process name (e.g., AMBULANCE): ");
+    char name[30];
+    scanf("%29s", name);
+    int priority = getPositiveInt(1,3,"Enter priority(1=Highest, 3=Lowest): ");
+    int burst_time = getPositiveInt(1,100,"Enter burst time(ms): ");
+    int memory_required = getPositiveInt(1,512,"Enter memory required (KB): ");
+    create_process_with_params(name, priority, burst_time, memory_required);
 }
 
 /* ============================================================
